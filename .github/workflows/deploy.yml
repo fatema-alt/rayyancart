@@ -1,0 +1,84 @@
+name: Deploy RayyanCart to Hostinger VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-rayyancart-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Redeploy on Hostinger VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH to Hostinger VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_APP_DIR" ]; then
+            echo "Missing required secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR"
+            exit 1
+          fi
+
+          PORT="${VPS_PORT:-22}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          ssh -i ~/.ssh/id_deploy \
+              -p "$PORT" \
+              -o StrictHostKeyChecking=accept-new \
+              -o BatchMode=yes \
+              "${VPS_USER}@${VPS_HOST}" \
+              "APP_DIR='${VPS_APP_DIR}' bash -s" << 'EOF'
+            set -euo pipefail
+            cd "$APP_DIR"
+
+            echo "==> Pulling latest main branch from GitHub..."
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
+
+            echo "==> Ensuring .env and AUTH_SECRET exist..."
+            touch .env
+            if ! grep -q '^AUTH_SECRET=' .env || [ -z "$(grep '^AUTH_SECRET=' .env | cut -d= -f2-)" ]; then
+              echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env
+              echo "Generated persistent AUTH_SECRET in .env"
+            fi
+
+            echo "==> Building new Docker image (existing site stays up during build)..."
+            docker compose build rayyan-app
+
+            echo "==> Ensuring PostgreSQL and swapping rayyan-app container..."
+            docker compose up -d --no-deps rayyan-db || docker compose up -d rayyan-db
+            docker compose up -d --no-deps --force-recreate rayyan-app
+
+            echo "==> Waiting for health check..."
+            for i in $(seq 1 20); do
+              if docker exec rayyan-app wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+                echo "RayyanCart is healthy!"
+                break
+              fi
+              if [ "$i" -eq 20 ]; then
+                echo "Health check timed out. Last container logs:"
+                docker logs --tail 50 rayyan-app
+                exit 1
+              fi
+              sleep 3
+            done
+
+            echo "==> Cleaning up dangling images..."
+            docker image prune -f >/dev/null 2>&1 || true
+          EOF

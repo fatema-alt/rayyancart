@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B0764"/>
+      <stop offset="100%" stop-color="#18022E"/>
+    </linearGradient>
+    <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Squircle -->
+  <rect x="4" y="4" width="92" height="92" rx="26" fill="url(#bgGradient)" stroke="#FBBF24" stroke-width="2.5" stroke-opacity="0.5"/>
+
+  <!-- Cart Wireframe -->
+  <path d="M16 26 H27 L36 60 H74 L82 34 H31" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Royal Diamond Sparkle -->
+  <path d="M55 35 L57.5 41.5 L64 44 L57.5 46.5 L55 53 L52.5 46.5 L46 44 L52.5 41.5 Z" fill="url(#goldGradient)"/>
+
+  <!-- Dual Precision Golden Wheels -->
+  <circle cx="41" cy="74" r="6" fill="#F59E0B" stroke="#FEF08A" stroke-width="2.5"/>
+  <circle cx="69" cy="74" r="6" fill="#F59E0B" stroke="#FEF08A" stroke-width="2.5"/>
+</svg>

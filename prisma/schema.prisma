@@ -1,0 +1,351 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model AdminUser {
+  id        String   @id @default(cuid())
+  name      String
+  username  String   @unique
+  email     String?
+  password  String
+  role      String   @default("ADMIN") // SUPER_ADMIN, MANAGER, SUPPORT
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id            String     @id @default(cuid())
+  name          String
+  nameBn        String?
+  slug          String     @unique
+  description   String?
+  descriptionBn String?
+  headline      String?
+  headlineBn    String?
+  tagline       String?
+  taglineBn     String?
+  image         String?
+  bannerImage   String?
+  accentColor   String?    @default("from-[#240046] via-[#3B0764] to-[#120220]")
+  parentId      String?
+  parent        Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Category[] @relation("CategoryTree")
+  sortOrder     Int        @default(0)
+  isActive      Boolean    @default(true)
+  metaTitle     String?
+  metaDesc      String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  name           String
+  nameBn         String?
+  slug           String           @unique
+  sku            String?
+  description    String
+  descriptionBn  String?
+  price          Float
+  compareAtPrice Float?
+  category       String           // category slug
+  subCategory    String?
+  images         String           // JSON array string
+  videoUrl       String?
+  stock          Int              @default(50)
+  sizes          String           @default("S,M,L,XL")
+  colors         String           @default("Black,White")
+  attributes     String?          // JSON string of specs/highlights/care
+  sizeGuide      String?          // JSON or markdown size guide
+  tags           String?          // comma-separated tags
+  weightGrams    Int?             @default(300)
+  status         String           @default("ACTIVE") // ACTIVE, DRAFT, ARCHIVED
+  isFeatured     Boolean          @default(true)
+  ratingAvg      Float            @default(0)
+  reviewCount    Int              @default(0)
+  metaTitle      String?
+  metaDesc       String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  orderItems     OrderItem[]
+  variants       ProductVariant[]
+  reviews        Review[]
+  wishlistItems  WishlistItem[]
+}
+
+model ProductVariant {
+  id                     String      @id @default(cuid())
+  productId              String
+  product                Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku                    String?
+  size                   String?
+  color                  String?
+  priceOverride          Float?
+  compareAtPriceOverride Float?
+  stock                  Int         @default(0)
+  image                  String?
+  isActive               Boolean     @default(true)
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+  orderItems             OrderItem[]
+}
+
+model Review {
+  id                 String   @id @default(cuid())
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId         String?
+  customer           Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName       String
+  rating             Int      @default(5)
+  title              String?
+  comment            String
+  images             String?  // JSON array
+  isVerifiedPurchase Boolean  @default(false)
+  status             String   @default("APPROVED") // PENDING, APPROVED, REJECTED
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Order {
+  id                   String               @id @default(cuid())
+  orderNumber          String               @unique
+  publicToken          String?              @unique
+  customerId           String?
+  customer             Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName         String
+  customerPhone        String
+  customerEmail        String?
+  destination          String               // INSIDE_DHAKA, OUTSIDE_DHAKA, INTERNATIONAL_*
+  address              String
+  paymentMode          String               // PARTIAL_ADVANCE, FULL_PAYMENT, STRIPE, BKASH, SSLCOMMERZ
+  paymentStatus        String               @default("PENDING") // PENDING, ADVANCE_PAID, FULLY_PAID, FAILED, REFUNDED
+  subtotal             Float                @default(0)
+  discountAmount       Float                @default(0)
+  couponCode           String?
+  deliveryCharge       Float                @default(0)
+  advanceAmount        Float                @default(70)
+  dueAmount            Float                @default(0)
+  totalAmount          Float
+  currencyCode         String               @default("BDT")
+  exchangeRate         Float                @default(1)
+  courierName          String?              @default("STEADFAST")
+  courierTrackingCode  String?
+  courierConsignmentId String?
+  courierStatus        String?
+  courierPayload       String?
+  orderStatus          String               @default("PENDING_PAYMENT") // PENDING_PAYMENT, CONFIRMED, PROCESSING, DISPATCHED, IN_TRANSIT, DELIVERED, CANCELLED, RETURNED
+  fbEventId            String?
+  notes                String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  items                OrderItem[]
+  transactions         PaymentTransaction[]
+}
+
+model OrderItem {
+  id           String          @id @default(cuid())
+  orderId      String
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String?
+  product      Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId    String?
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  sku          String?
+  productName  String
+  productImage String?
+  price        Float
+  quantity     Int             @default(1)
+  size         String?
+  color        String?
+}
+
+model PaymentTransaction {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway     String   // BKASH, NAGAD, SSLCOMMERZ, STRIPE, COD, MANUAL_MFS
+  gatewayTxId String?
+  amount      Float
+  currency    String   @default("BDT")
+  status      String   @default("INITIATED") // INITIATED, PAID, FAILED, REFUNDED
+  rawResponse String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ShippingZone {
+  id                   String   @id @default(cuid())
+  code                 String   @unique // INSIDE_DHAKA, OUTSIDE_DHAKA, USA, UK, etc.
+  name                 String
+  nameBn               String?
+  countryCode          String   @default("BGD")
+  deliveryFeeBdt       Float    @default(70)
+  freeShippingMinBdt   Float?
+  advanceFeeType       String   @default("DELIVERY_FEE") // DELIVERY_FEE, FIXED, PERCENTAGE, FULL
+  advanceFeeValue      Float    @default(70)
+  estimatedDays        String   @default("24-48 Hours")
+  courierName          String   @default("Steadfast & Pathao")
+  isActive             Boolean  @default(true)
+  sortOrder            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model CurrencyRate {
+  id             String   @id @default(cuid())
+  countryCode    String   @unique // BGD, USA, UK, AUS, CA, GER, SIN, UAE
+  countryName    String
+  currencyCode   String   // BDT, USD, GBP, etc.
+  symbol         String
+  flag           String
+  phonePrefix    String
+  rateAgainstBdt Float    @default(1)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+model Coupon {
+  id                String    @id @default(cuid())
+  code              String    @unique
+  title             String?
+  discountType      String    @default("PERCENTAGE") // PERCENTAGE, FIXED
+  discountValue     Float
+  minOrderAmount    Float     @default(0)
+  maxDiscountAmount Float?
+  usageLimit        Int?
+  usedCount         Int       @default(0)
+  perCustomerLimit  Int?
+  startsAt          DateTime?
+  expiresAt         DateTime?
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model CmsPage {
+  id          String   @id @default(cuid())
+  slug        String   @unique // about, contact, shipping, returns, privacy, terms, fraud-prevention
+  title       String
+  titleBn     String?
+  subtitle    String?
+  subtitleBn  String?
+  badge       String?
+  badgeBn     String?
+  content     String   // JSON structured sections or HTML/Markdown
+  contentBn   String?
+  metaTitle   String?
+  metaDesc    String?
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NavigationItem {
+  id           String   @id @default(cuid())
+  location     String   // HEADER, FOOTER_COL_1, FOOTER_COL_2, FOOTER_COL_3, MOBILE_NAV
+  label        String
+  labelBn      String?
+  href         String
+  icon         String?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  openInNewTab Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id            String         @id @default(cuid())
+  name          String
+  phone         String         @unique
+  email         String?        @unique
+  password      String?
+  address       String?
+  city          String?        @default("Dhaka")
+  totalOrders   Int            @default(0)
+  totalSpent    Float          @default(0)
+  lastOrderDate DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  orders        Order[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+}
+
+model CustomerOtp {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  purpose    String    @default("LOGIN") // LOGIN, TRACK, REGISTER
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, purpose])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
+}
+
+model AbandonedCart {
+  id               String   @id @default(cuid())
+  customerName     String?
+  customerPhone    String
+  customerEmail    String?
+  destination      String?
+  address          String?
+  cartItems        String   // JSON string of cart items
+  subtotal         Float    @default(0)
+  step             String   @default("CHECKOUT_STARTED") // CHECKOUT_STARTED, ABANDONED, CONTACTED, RECOVERED, CONVERTED
+  recoveredOrderId String?
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  type      String   @default("IMAGE") // IMAGE, VIDEO, SVG, GIF, LOTTIE
+  mimeType  String?
+  fileSize  Int?     // in bytes or kb
+  category  String?  @default("GENERAL") // PRODUCT, BANNER, CAMPAIGN, SHOWREEL, ICON, LOTTIE
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  adminUsername String
+  action        String
+  entityType    String
+  entityId      String?
+  details       String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+}

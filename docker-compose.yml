@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  rayyan-db:
+    image: postgres:16-alpine
+    container_name: rayyan-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rayyancart_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rayyan_secret_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-rayyancart_db}
+    volumes:
+      - rayyan_pgdata:/var/lib/postgresql/data
+    networks:
+      - rayyan-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rayyancart_user} -d ${POSTGRES_DB:-rayyancart_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rayyan-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rayyan-app
+    restart: always
+    depends_on:
+      rayyan-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://rayyancart_user:rayyan_secret_pass_2026@rayyan-db:5432/rayyancart_db?schema=public}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      ADMIN_USER: ${ADMIN_USER:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      OTP_DEV_MODE: ${OTP_DEV_MODE:-false}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://rayyancart.com}
+      NEXT_PUBLIC_SITE_NAME: ${NEXT_PUBLIC_SITE_NAME:-RayyanCart}
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    volumes:
+      - rayyan_uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.routers.rayyancart-http.entryPoints=http"
+      - "traefik.http.routers.rayyancart-http.rule=Host(`rayyancart.com`) || Host(`www.rayyancart.com`)"
+      - "traefik.http.routers.rayyancart-http.middlewares=redirect-to-https"
+      - "traefik.http.routers.rayyancart-https.entryPoints=https"
+      - "traefik.http.routers.rayyancart-https.rule=Host(`rayyancart.com`) || Host(`www.rayyancart.com`)"
+      - "traefik.http.routers.rayyancart-https.middlewares=gzip"
+      - "traefik.http.routers.rayyancart-https.tls=true"
+      - "traefik.http.routers.rayyancart-https.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.rayyancart-https.service=rayyancart"
+      - "traefik.http.services.rayyancart.loadbalancer.server.port=3000"
+    networks:
+      - coolify
+      - rayyan-internal
+
+volumes:
+  rayyan_pgdata:
+  rayyan_uploads:
+
+networks:
+  coolify:
+    external: true
+  rayyan-internal:
+    driver: bridge
