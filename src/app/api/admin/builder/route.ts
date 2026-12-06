@@ -323,6 +323,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Core system pages cannot be deleted" }, { status: 400 });
       }
       await prisma.cmsPage.deleteMany({ where: { slug } });
+      await logAdminAction({
+        adminUsername: auth.admin.username,
+        action: "DELETE_PAGE",
+        entityType: "CmsPage",
+        entityId: slug,
+      });
       revalidateStorefrontCache();
       return NextResponse.json({ success: true });
     }

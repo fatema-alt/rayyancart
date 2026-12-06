@@ -143,6 +143,8 @@ export default function VisualPageBuilder() {
   const [newPageTitle, setNewPageTitle] = useState("");
   const [newPageSlug, setNewPageSlug] = useState("");
   const [newPageProductId, setNewPageProductId] = useState("");
+  const [pageToDelete, setPageToDelete] = useState<EditablePage | null>(null);
+  const [deletingPage, setDeletingPage] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [newMediaUrl, setNewMediaUrl] = useState("");
   const [newMediaTitle, setNewMediaTitle] = useState("");
@@ -552,23 +554,48 @@ export default function VisualPageBuilder() {
     }
   };
 
-  const handleDeleteCustomPage = async () => {
-    if (!activePage || activePage.isSystem) return;
-    if (!confirm(`Delete custom page "${activePage.title}" (/pages/${activePage.slug})?`)) return;
+  const requestDeletePage = (target?: EditablePage | null) => {
+    const page = target || activePage;
+    if (!page || page.isSystem) return;
+    setPageToDelete(page);
+  };
+
+  const confirmDeletePage = async () => {
+    if (!pageToDelete || pageToDelete.isSystem || deletingPage) return;
+    setDeletingPage(true);
     try {
       const res = await fetch("/api/admin/builder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete_page", slug: activePage.slug }),
+        body: JSON.stringify({ action: "delete_page", slug: pageToDelete.slug }),
       });
-      if (res.ok) {
-        const remaining = pages.filter((p) => p.slug !== activePage.slug);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        try {
+          localStorage.removeItem(`rayyancart_builder_draft_${pageToDelete.slug}`);
+        } catch {
+          // ignore
+        }
+        const deletedSlug = pageToDelete.slug;
+        const deletedTitle = pageToDelete.title;
+        const remaining = pages.filter((p) => p.slug !== deletedSlug);
         setPages(remaining);
-        if (remaining[0]) handleSelectPage(remaining[0].slug);
-        notify("ok", "Page deleted");
+        setPageToDelete(null);
+        if (activeSlug === deletedSlug && remaining[0]) {
+          setActiveSlug(remaining[0].slug);
+          setHistory([remaining[0].blocks]);
+          setHistoryIndex(0);
+          setSelectedBlockId(remaining[0].blocks[0]?.id || null);
+          setHasUnsavedChanges(false);
+        }
+        notify("ok", `Deleted "${deletedTitle}"`);
+      } else {
+        notify("err", data.error || "Failed to delete page");
       }
     } catch {
       notify("err", "Failed to delete page");
+    } finally {
+      setDeletingPage(false);
     }
   };
 
@@ -718,6 +745,18 @@ export default function VisualPageBuilder() {
             <Link2 className="w-3.5 h-3.5 text-amber-300" />
             <span>Copy URL</span>
           </button>
+
+          {activePage && !activePage.isSystem && (
+            <button
+              type="button"
+              onClick={() => requestDeletePage(activePage)}
+              className="h-8 px-2.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/35 text-[11px] font-medium text-rose-200 inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              title={`Delete page "${activePage.title}"`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Delete</span>
+            </button>
+          )}
 
           <span
             className={`hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
@@ -1170,23 +1209,37 @@ export default function VisualPageBuilder() {
                         <div
                           key={p.slug}
                           onClick={() => handleSelectPage(p.slug)}
-                          className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          className={`group p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                             activeSlug === p.slug
                               ? "bg-amber-400/15 border-amber-400 text-amber-200"
                               : "bg-[#1C1030] border-purple-500/20 text-purple-100 hover:border-purple-400/50"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium truncate">{p.title}</span>
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded ${
-                                p.status === "PUBLISHED"
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : "bg-amber-400/20 text-amber-300"
-                              }`}
-                            >
-                              {p.status === "PUBLISHED" ? "Live" : "Draft"}
-                            </span>
+                            <span className="font-medium truncate flex-1">{p.title}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                  p.status === "PUBLISHED"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : "bg-amber-400/20 text-amber-300"
+                                }`}
+                              >
+                                {p.status === "PUBLISHED" ? "Live" : "Draft"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  requestDeletePage(p);
+                                }}
+                                className="p-1 rounded-md text-rose-300/80 hover:text-rose-200 hover:bg-rose-950/70 transition-colors cursor-pointer"
+                                title={`Delete "${p.title}"`}
+                                aria-label={`Delete ${p.title}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                           <p className="text-[10px] text-purple-300/70 truncate mt-1">{p.publicUrl}</p>
                         </div>
@@ -1859,15 +1912,19 @@ export default function VisualPageBuilder() {
                     </a>
                   </div>
 
-                  {!activePage.isSystem && (
+                  {!activePage.isSystem ? (
                     <button
                       type="button"
-                      onClick={handleDeleteCustomPage}
+                      onClick={() => requestDeletePage(activePage)}
                       className="w-full h-9 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/35 text-rose-200 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete Custom Page</span>
                     </button>
+                  ) : (
+                    <p className="text-[11px] text-purple-300/65 px-1">
+                      Core store pages cannot be deleted, but every section inside them can be edited or removed.
+                    </p>
                   )}
                 </div>
               ) : null}
@@ -2139,6 +2196,59 @@ export default function VisualPageBuilder() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ==================== DELETE PAGE CONFIRMATION MODAL ==================== */}
+      {pageToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#160B28] border border-rose-500/40 rounded-2xl shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-rose-300 shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">Delete Page?</h3>
+                  <p className="text-xs text-purple-300/80 mt-0.5">
+                    This action permanently removes this custom page.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !deletingPage && setPageToDelete(null)}
+                className="p-1 rounded hover:bg-white/10 text-purple-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-1 text-xs">
+              <p className="font-semibold text-white">{pageToDelete.title}</p>
+              <p className="text-amber-300/90 font-mono text-[11px]">{pageToDelete.publicUrl}</p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingPage}
+                onClick={() => setPageToDelete(null)}
+                className="h-9 px-4 rounded-lg bg-white/5 hover:bg-white/10 text-purple-200 text-xs cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingPage}
+                onClick={confirmDeletePage}
+                className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{deletingPage ? "Deleting..." : "Delete Page"}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
