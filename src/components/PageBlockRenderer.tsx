@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { addToCart } from "@/lib/cartStore";
 import { useCurrency } from "@/lib/currencyStore";
 import { useTranslation } from "@/lib/i18n";
@@ -28,6 +29,10 @@ import {
   ArrowUpDown,
   Play,
   Sparkles,
+  Copy,
+  Loader2,
+  Minus,
+  Plus,
 } from "lucide-react";
 
 const ICON_MAP: Record<string, any> = {
@@ -114,24 +119,26 @@ function HeroBlockView({
 }) {
   const { formatAdvance } = useCurrency();
   const { t, isBD } = useTranslation();
-  const slides: any[] = Array.isArray(block.props?.slides) && block.props.slides.length > 0
-    ? block.props.slides
-    : [
-        {
-          id: "fallback",
-          badge: "Curated Collection",
-          pillTitle: "Premium Baby Essentials",
-          mainTitle: "Baby Care &",
-          titleItalic: "Essentials",
-          titleNumber: "Atelier",
-          taglineDesc: "Safe, verified essentials delivered to your doorstep.",
-          ctaText: "Shop Collection",
-          ctaLink: "/#catalogue",
-          secondaryCtaText: "Browse Categories",
-          secondaryCtaLink: "#categories",
-          prizeImg: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1600&q=85",
-        },
-      ];
+  const slides: any[] =
+    Array.isArray(block.props?.slides) && block.props.slides.length > 0
+      ? block.props.slides
+      : [
+          {
+            id: "fallback",
+            badge: "Curated Collection",
+            pillTitle: "Premium Baby Essentials",
+            mainTitle: "Baby Care &",
+            titleItalic: "Essentials",
+            titleNumber: "Atelier",
+            taglineDesc: "Safe, verified essentials delivered to your doorstep.",
+            ctaText: "Shop Collection",
+            ctaLink: "/#catalogue",
+            secondaryCtaText: "Browse Categories",
+            secondaryCtaLink: "#categories",
+            prizeImg:
+              "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1600&q=85",
+          },
+        ];
 
   const [currentSlide, setCurrentSlide] = useState(0);
 
@@ -546,7 +553,10 @@ function CatalogBlockView({
   }, [products, selectedCategory, searchQuery, sortBy, inStockOnly, block.props?.featuredOnly]);
 
   const initialVisible = Math.max(4, Number(block.props?.initialVisible) || 16);
-  const isFiltering = selectedCategory !== (block.props?.defaultCategory || "all") || Boolean(searchQuery.trim()) || inStockOnly;
+  const isFiltering =
+    selectedCategory !== (block.props?.defaultCategory || "all") ||
+    Boolean(searchQuery.trim()) ||
+    inStockOnly;
   const displayedProducts =
     showAllProducts || isFiltering ? filteredProducts : filteredProducts.slice(0, initialVisible);
 
@@ -578,8 +588,12 @@ function CatalogBlockView({
   };
 
   const eyebrow = isBD ? block.props?.eyebrowBn || block.props?.eyebrow : block.props?.eyebrow;
-  const title = isBD ? block.props?.titleBn || block.props?.title || t.catalog.title : block.props?.title || t.catalog.title;
-  const subtitle = isBD ? block.props?.subtitleBn || block.props?.subtitle || t.catalog.subtitle : block.props?.subtitle || t.catalog.subtitle;
+  const title = isBD
+    ? block.props?.titleBn || block.props?.title || t.catalog.title
+    : block.props?.title || t.catalog.title;
+  const subtitle = isBD
+    ? block.props?.subtitleBn || block.props?.subtitle || t.catalog.subtitle
+    : block.props?.subtitle || t.catalog.subtitle;
   const cols = Number(block.props?.columns) || 4;
   const gridColsClass =
     cols === 2
@@ -884,6 +898,385 @@ function CatalogBlockView({
   );
 }
 
+function CodOrderFormBlockView({
+  block,
+  products,
+  advanceDhaka = 70,
+  isPreview,
+}: {
+  block: PageBlock;
+  products: any[];
+  advanceDhaka?: number;
+  isPreview?: boolean;
+}) {
+  const router = useRouter();
+  const { format } = useCurrency();
+  const product = useMemo(() => {
+    if (block.props?.productId) {
+      const match = products.find((p) => p.id === block.props.productId);
+      if (match) return match;
+    }
+    return products[0] || null;
+  }, [products, block.props?.productId]);
+
+  const sizes = useMemo(
+    () => (product?.sizes ? String(product.sizes).split(",").map((s: string) => s.trim()).filter(Boolean) : []),
+    [product?.sizes]
+  );
+  const colors = useMemo(
+    () => (product?.colors ? String(product.colors).split(",").map((c: string) => c.trim()).filter(Boolean) : []),
+    [product?.colors]
+  );
+
+  const [size, setSize] = useState(sizes[0] || "");
+  const [color, setColor] = useState(colors[0] || "");
+  const [qty, setQty] = useState(1);
+  const [zone, setZone] = useState<"INSIDE_DHAKA" | "OUTSIDE_DHAKA">("INSIDE_DHAKA");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [previewSuccess, setPreviewSuccess] = useState(false);
+
+  useEffect(() => {
+    setSize(sizes[0] || "");
+    setColor(colors[0] || "");
+  }, [sizes, colors]);
+
+  const deliveryFee = zone === "INSIDE_DHAKA" ? advanceDhaka : 130;
+  const subtotal = (product?.price || 950) * qty;
+  const total = subtotal + deliveryFee;
+
+  let prodImage = "/placeholder-product.svg";
+  if (product?.images) {
+    try {
+      const parsed = typeof product.images === "string" ? JSON.parse(product.images) : product.images;
+      if (Array.isArray(parsed) && parsed[0]) prodImage = parsed[0];
+    } catch {}
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    if (isPreview) {
+      setPreviewSuccess(true);
+      setTimeout(() => setPreviewSuccess(false), 2500);
+      return;
+    }
+    if (!product) {
+      setErrorMsg("Please assign an active product to this landing form in the builder.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: fullName.trim(),
+          customerPhone: phone.trim(),
+          destination: zone,
+          countryCode: "BGD",
+          address: address.trim(),
+          paymentMode: "PARTIAL_ADVANCE",
+          couponCode: couponCode.trim() || undefined,
+          courierName: "STEADFAST",
+          items: [
+            {
+              id: product.id,
+              name: product.name,
+              price: product.price,
+              quantity: qty,
+              image: prodImage,
+              size: size || undefined,
+              color: color || undefined,
+            },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.orderId) {
+        router.push(`/order-success/${data.orderId}?token=${data.publicToken || ""}`);
+      } else {
+        setErrorMsg(data.message || "Could not submit order. Please check your phone and address.");
+      }
+    } catch {
+      setErrorMsg("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const bg = getBackgroundProps(block.style);
+  const pad = getPaddingClass(block.style?.paddingY, "py-14 sm:py-16");
+
+  return (
+    <section id="cod-order" className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-3xl bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/30 p-6 sm:p-10 shadow-xl">
+          <div className="text-center max-w-2xl mx-auto mb-8 space-y-2">
+            {block.props?.badge && (
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-400/30 text-xs font-medium">
+                {block.props.badge}
+              </span>
+            )}
+            <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white">
+              {block.props?.heading || "Confirm Your Order"}
+            </h2>
+            {block.props?.subtitle && (
+              <p className="text-sm text-slate-600 dark:text-purple-200/80">{block.props.subtitle}</p>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Customer & Delivery Form */}
+            <div className="lg:col-span-7 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="block space-y-1.5">
+                  <span className="font-medium text-slate-800 dark:text-purple-100">Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="আপনার নাম লিখুন"
+                    className="w-full h-11 px-3.5 rounded-xl bg-purple-50/70 dark:bg-[#120220] border border-purple-200 dark:border-purple-500/30 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-400"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="font-medium text-slate-800 dark:text-purple-100">Mobile Number *</span>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="017XXXXXXXX"
+                    className="w-full h-11 px-3.5 rounded-xl bg-purple-50/70 dark:bg-[#120220] border border-purple-200 dark:border-purple-500/30 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-400"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1.5">
+                <span className="font-medium text-slate-800 dark:text-purple-100">Full Delivery Address *</span>
+                <textarea
+                  rows={3}
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="বাসা/হোল্ডিং নম্বর, রোড, এলাকা ও জেলা"
+                  className="w-full p-3.5 rounded-xl bg-purple-50/70 dark:bg-[#120220] border border-purple-200 dark:border-purple-500/30 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-400"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: "INSIDE_DHAKA", label: "Inside Dhaka", fee: `৳${advanceDhaka}` },
+                  { id: "OUTSIDE_DHAKA", label: "Outside Dhaka", fee: "৳130" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setZone(opt.id as any)}
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      zone === opt.id
+                        ? "bg-amber-400/15 border-amber-400 text-slate-900 dark:text-white"
+                        : "bg-purple-50/50 dark:bg-[#120220] border-purple-200 dark:border-purple-500/25 text-slate-600 dark:text-purple-200"
+                    }`}
+                  >
+                    <span className="block font-semibold">{opt.label}</span>
+                    <span className="text-[11px] text-amber-600 dark:text-amber-300">
+                      Delivery: {opt.fee}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {block.props?.showCouponField !== false && (
+                <label className="block space-y-1.5">
+                  <span className="font-medium text-slate-800 dark:text-purple-100">Coupon Code (Optional)</span>
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. WELCOME10"
+                    className="w-full h-10 px-3.5 rounded-xl bg-purple-50/70 dark:bg-[#120220] border border-purple-200 dark:border-purple-500/30 text-xs text-slate-900 dark:text-white uppercase focus:outline-none focus:border-amber-400"
+                  />
+                </label>
+              )}
+            </div>
+
+            {/* Right: Product Summary & Confirm Button */}
+            <div className="lg:col-span-5 rounded-2xl bg-purple-50/80 dark:bg-[#120220] border border-purple-200 dark:border-purple-500/30 p-5 space-y-4">
+              {product && (
+                <div className="flex items-center gap-3.5 pb-4 border-b border-purple-200 dark:border-purple-800/50">
+                  <StoreImage
+                    src={prodImage}
+                    alt={product.name}
+                    width={64}
+                    height={64}
+                    sizes="64px"
+                    className="w-16 h-16 rounded-xl object-cover border border-purple-200 dark:border-purple-500/30 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">
+                      {product.name}
+                    </p>
+                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-300 mt-1 tabular-nums">
+                      {format(product.price)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {(sizes.length > 0 || colors.length > 0) && (
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  {sizes.length > 0 && (
+                    <label className="space-y-1">
+                      <span className="text-slate-600 dark:text-purple-200">Size / Variant</span>
+                      <select
+                        value={size}
+                        onChange={(e) => setSize(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/30 text-slate-900 dark:text-white"
+                      >
+                        {sizes.map((s: string) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {colors.length > 0 && (
+                    <label className="space-y-1">
+                      <span className="text-slate-600 dark:text-purple-200">Color</span>
+                      <select
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/30 text-slate-900 dark:text-white"
+                      >
+                        {colors.map((c: string) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-700 dark:text-purple-200 font-medium">Quantity</span>
+                <div className="flex items-center gap-2 bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/30 rounded-lg px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="p-1 text-slate-600 dark:text-purple-200 cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2 font-semibold tabular-nums text-slate-900 dark:text-white">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => q + 1)}
+                    className="p-1 text-slate-600 dark:text-purple-200 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-purple-200 dark:border-purple-800/50 text-xs tabular-nums">
+                <div className="flex justify-between text-slate-600 dark:text-purple-200">
+                  <span>Subtotal</span>
+                  <span>{format(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-slate-600 dark:text-purple-200">
+                  <span>Advance Delivery Fee</span>
+                  <span>{format(deliveryFee)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-semibold text-slate-900 dark:text-amber-300 pt-1">
+                  <span>Total (Balance COD)</span>
+                  <span>{format(total)}</span>
+                </div>
+              </div>
+
+              {errorMsg && (
+                <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs">
+                  {errorMsg}
+                </div>
+              )}
+
+              {previewSuccess && (
+                <div className="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs">
+                  Preview mode: Live visitors submit real COD orders here.
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-12 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{block.props?.submitBtnText || "Confirm Order Now"}</span>
+              </button>
+
+              {block.props?.urgencyNote && (
+                <p className="text-[11px] text-center text-slate-500 dark:text-purple-300/75">
+                  {block.props.urgencyNote}
+                </p>
+              )}
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function OfferStripBlockView({ block, isPreview }: { block: PageBlock; isPreview?: boolean }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    if (!block.props?.couponCode || typeof navigator === "undefined" || !navigator.clipboard) return;
+    navigator.clipboard.writeText(block.props.couponCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <section className="py-3 bg-[#240046] border-y border-purple-500/30 text-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm">
+        {block.props?.badge && (
+          <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-semibold text-[11px]">
+            {block.props.badge}
+          </span>
+        )}
+        <span className="text-purple-100">{block.props?.message}</span>
+        {block.props?.couponCode && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#120220] border border-amber-400/40 text-amber-300 font-mono text-xs cursor-pointer hover:bg-purple-950"
+          >
+            <span>{block.props.couponCode}</span>
+            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+          </button>
+        )}
+        {block.props?.ctaText && (
+          <Link
+            href={block.props?.ctaLink || "/#catalogue"}
+            onClick={(e) => isPreview && e.preventDefault()}
+            className="text-amber-300 hover:underline font-medium inline-flex items-center gap-1"
+          >
+            <span>{block.props.ctaText}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function FaqBlockView({ block }: { block: PageBlock }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   const items: Array<{ question: string; answer: string }> = Array.isArray(block.props?.items)
@@ -1146,6 +1539,430 @@ export default function PageBlockRenderer({
       );
     }
 
+    case "landing-hero": {
+      const bullets: string[] = Array.isArray(block.props?.bullets) ? block.props.bullets : [];
+      return (
+        <section className={`${bg.className} py-12 sm:py-20`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="rounded-3xl bg-gradient-to-br from-[#240046] via-[#1A032F] to-[#120220] border border-purple-500/30 p-6 sm:p-10 lg:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-white">
+              <div className="lg:col-span-7 space-y-5">
+                {block.props?.badge && (
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-xs font-medium">
+                    {block.props.badge}
+                  </span>
+                )}
+                <h1 className="font-display text-3xl sm:text-5xl font-normal leading-[1.08] text-white">
+                  {block.props?.heading}{" "}
+                  {block.props?.highlight && (
+                    <span className="text-amber-300">{block.props.highlight}</span>
+                  )}
+                </h1>
+                {block.props?.subtitle && (
+                  <p className="text-sm sm:text-base text-purple-100/90 leading-relaxed max-w-xl">
+                    {block.props.subtitle}
+                  </p>
+                )}
+
+                {block.props?.priceText && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1 tabular-nums">
+                    <span className="text-2xl sm:text-3xl font-semibold text-amber-300">
+                      {block.props.priceText}
+                    </span>
+                    {block.props?.comparePriceText && (
+                      <span className="text-base text-purple-300/60 line-through">
+                        {block.props.comparePriceText}
+                      </span>
+                    )}
+                    {block.props?.saveBadge && (
+                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-medium">
+                        {block.props.saveBadge}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {bullets.length > 0 && (
+                  <ul className="space-y-2 pt-1">
+                    {bullets.map((b, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm text-purple-100">
+                        <Check className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" strokeWidth={2} />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  {block.props?.primaryCtaText && (
+                    <Link
+                      href={block.props?.primaryCtaLink || "#cod-order"}
+                      onClick={(e) => isPreview && e.preventDefault()}
+                      className="h-12 px-7 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+                    >
+                      <span>{block.props.primaryCtaText}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  )}
+                  {block.props?.showWhatsApp !== false && (
+                    <a
+                      href={`https://wa.me/${whatsappNumber}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => isPreview && e.preventDefault()}
+                      className="h-12 px-5 rounded-xl border border-purple-400/35 bg-white/10 hover:bg-white/15 text-white font-medium text-sm inline-flex items-center gap-2 transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4 text-emerald-400" />
+                      <span>WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 relative aspect-square rounded-2xl overflow-hidden border border-purple-400/25 bg-[#120220]">
+                <StoreImage
+                  src={block.props?.imageUrl || "/placeholder-product.svg"}
+                  alt={block.props?.heading || "Product showcase"}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  className="object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "cod-order-form":
+      return (
+        <CodOrderFormBlockView
+          block={block}
+          products={products}
+          advanceDhaka={advanceDhaka}
+          isPreview={isPreview}
+        />
+      );
+
+    case "feature-grid": {
+      const items: any[] = Array.isArray(block.props?.items) ? block.props.items : [];
+      const cols = Number(block.props?.columns) === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3";
+      return (
+        <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="max-w-2xl">
+              {block.props?.eyebrow && (
+                <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
+                  {block.props.eyebrow}
+                </p>
+              )}
+              {block.props?.heading && (
+                <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white mt-1">
+                  {block.props.heading}
+                </h2>
+              )}
+            </div>
+            <div className={`grid grid-cols-1 md:grid-cols-2 ${cols} gap-5`}>
+              {items.map((item, idx) => {
+                const IconComp = ICON_MAP[item.icon] || Sparkles;
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 p-6 space-y-3"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-[#240046] border border-purple-200 dark:border-purple-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                      <IconComp className="w-5 h-5" strokeWidth={1.5} />
+                    </div>
+                    <h3 className="text-base font-medium text-slate-900 dark:text-white">{item.title}</h3>
+                    <p className="text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "comparison": {
+      const rows: any[] = Array.isArray(block.props?.rows) ? block.props.rows : [];
+      return (
+        <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="text-center max-w-2xl mx-auto">
+              {block.props?.eyebrow && (
+                <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
+                  {block.props.eyebrow}
+                </p>
+              )}
+              {block.props?.heading && (
+                <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white mt-1">
+                  {block.props.heading}
+                </h2>
+              )}
+            </div>
+
+            <div className="rounded-2xl overflow-hidden bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25">
+              <div className="grid grid-cols-3 bg-[#240046] text-white text-xs sm:text-sm font-medium p-4">
+                <div>Feature</div>
+                <div className="text-amber-300">{block.props?.leftTitle || "RayyanCart Verified"}</div>
+                <div className="text-purple-300/75">{block.props?.rightTitle || "Others"}</div>
+              </div>
+              <div className="divide-y divide-purple-100 dark:divide-purple-500/15">
+                {rows.map((r, idx) => (
+                  <div key={idx} className="grid grid-cols-3 gap-3 p-4 text-xs sm:text-sm items-center">
+                    <div className="font-medium text-slate-900 dark:text-white">{r.feature}</div>
+                    <div className="text-emerald-700 dark:text-emerald-300 flex items-start gap-1.5">
+                      <Check className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{r.ours}</span>
+                    </div>
+                    <div className="text-slate-500 dark:text-purple-300/60">{r.theirs}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "stats-bar": {
+      const items: any[] = Array.isArray(block.props?.items) ? block.props.items : [];
+      return (
+        <section className={`${bg.className} py-10 sm:py-12`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="rounded-2xl bg-[#240046] border border-purple-500/30 p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center text-white">
+              {items.map((stat, idx) => (
+                <div key={idx} className="space-y-1">
+                  <div className="font-display text-3xl sm:text-4xl font-normal text-amber-300 tabular-nums">
+                    {stat.value}
+                  </div>
+                  <div className="text-sm font-medium text-white">{stat.label}</div>
+                  {stat.subtext && (
+                    <div className="text-xs text-purple-200/75">{stat.subtext}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "heading": {
+      const align =
+        block.props?.align === "center"
+          ? "text-center mx-auto"
+          : block.props?.align === "right"
+          ? "text-right ml-auto"
+          : "text-left";
+      const level = block.props?.level || "h2";
+      const sizeClass =
+        level === "h1"
+          ? "text-3xl sm:text-5xl"
+          : level === "h3"
+          ? "text-xl sm:text-2xl"
+          : "text-2xl sm:text-4xl";
+      return (
+        <section className={`${bg.className} ${getPaddingClass(block.style?.paddingY, "py-6 sm:py-8")}`} style={bg.inlineStyle}>
+          <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8`}>
+            <div className={`max-w-3xl space-y-2 ${align}`}>
+              {block.props?.eyebrow && (
+                <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
+                  {block.props.eyebrow}
+                </p>
+              )}
+              <h2 className={`font-display ${sizeClass} font-normal text-slate-900 dark:text-white leading-tight`}>
+                {block.props?.text}
+              </h2>
+              {block.props?.subtitle && (
+                <p className="text-sm sm:text-base text-slate-600 dark:text-purple-200/80">
+                  {block.props.subtitle}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "text": {
+      const align =
+        block.props?.align === "center"
+          ? "text-center mx-auto"
+          : block.props?.align === "right"
+          ? "text-right ml-auto"
+          : "text-left";
+      const sizeClass =
+        block.props?.size === "lg"
+          ? "text-base sm:text-lg"
+          : block.props?.size === "sm"
+          ? "text-xs sm:text-sm"
+          : "text-sm sm:text-base";
+      return (
+        <section className={`${bg.className} ${getPaddingClass(block.style?.paddingY, "py-4 sm:py-6")}`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <p className={`max-w-3xl ${sizeClass} ${align} text-slate-700 dark:text-purple-100/85 leading-relaxed whitespace-pre-line`}>
+              {block.props?.body}
+            </p>
+          </div>
+        </section>
+      );
+    }
+
+    case "image": {
+      const maxWidthClass =
+        block.props?.maxWidth === "sm"
+          ? "max-w-md"
+          : block.props?.maxWidth === "md"
+          ? "max-w-2xl"
+          : block.props?.maxWidth === "lg"
+          ? "max-w-4xl"
+          : "max-w-7xl";
+      const aspectClass =
+        block.props?.aspectRatio === "1/1"
+          ? "aspect-square"
+          : block.props?.aspectRatio === "4/3"
+          ? "aspect-[4/3]"
+          : "aspect-[16/9]";
+      const radiusClass = block.props?.rounded !== false ? "rounded-2xl" : "";
+
+      const imgEl = (
+        <div className={`relative ${aspectClass} w-full overflow-hidden ${radiusClass} border border-purple-200/70 dark:border-purple-500/25 bg-purple-50 dark:bg-[#140224]`}>
+          <StoreImage
+            src={block.props?.imageUrl || "/placeholder-product.svg"}
+            alt={block.props?.alt || "Showcase image"}
+            fill
+            sizes="100vw"
+            className="object-cover"
+          />
+        </div>
+      );
+
+      return (
+        <section className={`${bg.className} ${getPaddingClass(block.style?.paddingY, "py-6 sm:py-8")}`} style={bg.inlineStyle}>
+          <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 lg:px-8 space-y-2`}>
+            {block.props?.linkUrl ? (
+              <Link href={block.props.linkUrl} onClick={(e) => isPreview && e.preventDefault()} className="block">
+                {imgEl}
+              </Link>
+            ) : (
+              imgEl
+            )}
+            {block.props?.caption && (
+              <p className="text-xs text-center text-slate-500 dark:text-purple-300/75">
+                {block.props.caption}
+              </p>
+            )}
+          </div>
+        </section>
+      );
+    }
+
+    case "gallery": {
+      const imgs: Array<{ url: string; caption?: string }> = Array.isArray(block.props?.images)
+        ? block.props.images
+        : [];
+      const cols = Number(block.props?.columns);
+      const gridClass =
+        cols === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : cols === 4
+          ? "grid-cols-2 lg:grid-cols-4"
+          : "grid-cols-1 sm:grid-cols-3";
+      return (
+        <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            {(block.props?.heading || block.props?.eyebrow) && (
+              <div>
+                {block.props?.eyebrow && (
+                  <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
+                    {block.props.eyebrow}
+                  </p>
+                )}
+                {block.props?.heading && (
+                  <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white mt-1">
+                    {block.props.heading}
+                  </h2>
+                )}
+              </div>
+            )}
+            <div className={`grid ${gridClass} gap-4 sm:gap-5`}>
+              {imgs.map((im, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl overflow-hidden bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20"
+                >
+                  <div className="relative aspect-[4/3] bg-purple-50 dark:bg-[#140224]">
+                    <StoreImage
+                      src={im.url || "/placeholder-product.svg"}
+                      alt={im.caption || `Gallery image ${idx + 1}`}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  {im.caption && (
+                    <p className="p-3 text-xs font-medium text-slate-700 dark:text-purple-100">
+                      {im.caption}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "buttons": {
+      const align =
+        block.props?.align === "center"
+          ? "justify-center"
+          : block.props?.align === "right"
+          ? "justify-end"
+          : "justify-start";
+      const btnStyle = (style?: string) =>
+        style === "purple"
+          ? "bg-[#240046] hover:bg-[#33085A] text-white border border-purple-500/40"
+          : style === "outline"
+          ? "border border-purple-300 dark:border-purple-500/40 bg-transparent hover:bg-purple-50 dark:hover:bg-white/10 text-slate-900 dark:text-white"
+          : "bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold";
+      return (
+        <section className={`${bg.className} ${getPaddingClass(block.style?.paddingY, "py-4 sm:py-6")}`} style={bg.inlineStyle}>
+          <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center gap-3 ${align}`}>
+            {block.props?.primaryText && (
+              <Link
+                href={block.props?.primaryLink || "/#catalogue"}
+                onClick={(e) => isPreview && e.preventDefault()}
+                className={`h-11 px-6 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors ${btnStyle(
+                  block.props?.primaryStyle
+                )}`}
+              >
+                <span>{block.props.primaryText}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
+            {block.props?.secondaryText && (
+              <Link
+                href={block.props?.secondaryLink || "/contact"}
+                onClick={(e) => isPreview && e.preventDefault()}
+                className={`h-11 px-6 rounded-xl text-xs font-medium inline-flex items-center gap-2 transition-colors ${btnStyle(
+                  block.props?.secondaryStyle || "outline"
+                )}`}
+              >
+                <span>{block.props.secondaryText}</span>
+              </Link>
+            )}
+          </div>
+        </section>
+      );
+    }
+
+    case "offer-strip":
+      return <OfferStripBlockView block={block} isPreview={isPreview} />;
+
     case "rich-text": {
       const isCenter = block.props?.align === "center";
       return (
@@ -1192,7 +2009,11 @@ export default function PageBlockRenderer({
         <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
-              <div className={`lg:col-span-6 relative aspect-[4/3] bg-purple-50 dark:bg-[#140224] ${imgLeft ? "lg:order-1" : "lg:order-2"}`}>
+              <div
+                className={`lg:col-span-6 relative aspect-[4/3] bg-purple-50 dark:bg-[#140224] ${
+                  imgLeft ? "lg:order-1" : "lg:order-2"
+                }`}
+              >
                 <StoreImage
                   src={block.props?.imageUrl || "/placeholder-product.svg"}
                   alt={block.props?.heading || "Feature image"}
@@ -1202,7 +2023,11 @@ export default function PageBlockRenderer({
                 />
               </div>
 
-              <div className={`lg:col-span-6 p-6 sm:p-10 lg:p-12 space-y-5 ${imgLeft ? "lg:order-2" : "lg:order-1"}`}>
+              <div
+                className={`lg:col-span-6 p-6 sm:p-10 lg:p-12 space-y-5 ${
+                  imgLeft ? "lg:order-2" : "lg:order-1"
+                }`}
+              >
                 {block.props?.eyebrow && (
                   <p className="text-xs font-medium text-amber-600 dark:text-amber-300">
                     {block.props.eyebrow}

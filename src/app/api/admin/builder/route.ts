@@ -275,6 +275,18 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `A page with slug "${rawSlug}" already exists` }, { status: 409 });
       }
 
+      const starterBlocks =
+        Array.isArray(body.blocks) && body.blocks.length > 0
+          ? body.blocks
+          : [
+              createBlockInstance("rich-text", {
+                badge: "New Page",
+                heading: title,
+                body: "Edit this block or drag new sections from the left panel to design your page.",
+              }),
+              createBlockInstance("cta-banner"),
+            ];
+
       const starterDoc: PageDocument = {
         __builderVersion: 2,
         slug: rawSlug,
@@ -282,14 +294,7 @@ export async function POST(req: NextRequest) {
         metaTitle: title,
         metaDesc: "",
         status: "DRAFT",
-        blocks: [
-          createBlockInstance("rich-text", {
-            badge: "New Page",
-            heading: title,
-            body: "Edit this block or drag new sections from the left panel to design your page.",
-          }),
-          createBlockInstance("cta-banner"),
-        ],
+        blocks: starterBlocks,
         updatedAt: new Date().toISOString(),
       };
 

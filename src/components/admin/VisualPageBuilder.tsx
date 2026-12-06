@@ -6,9 +6,11 @@ import {
   BLOCK_CATALOG,
   PAGE_TEMPLATES,
   createBlockInstance,
+  buildLandingFunnelBlocks,
   type PageBlock,
   type PageBlockType,
   type PageDocument,
+  type BlockCategoryGroup,
 } from "@/lib/pageBuilder";
 import type { PublicStorefrontBootstrap } from "@/lib/settingsStore";
 import PageBlockRenderer from "@/components/PageBlockRenderer";
@@ -28,6 +30,7 @@ import {
   Plus,
   Trash2,
   Copy,
+  ClipboardPaste,
   ChevronUp,
   ChevronDown,
   EyeOff,
@@ -45,6 +48,9 @@ import {
   FilePlus2,
   ExternalLink,
   Sparkles,
+  Search,
+  Rocket,
+  Link2,
 } from "lucide-react";
 
 type EditablePage = PageDocument & { publicUrl: string; isSystem: boolean };
@@ -64,6 +70,14 @@ interface NavItemDraft {
   href: string;
   openInNewTab?: boolean;
 }
+
+const BLOCK_GROUPS: BlockCategoryGroup[] = [
+  "Storefront",
+  "Landing Page",
+  "Elements",
+  "Content & Media",
+  "Conversion & Layout",
+];
 
 export default function VisualPageBuilder() {
   const [loading, setLoading] = useState(true);
@@ -102,9 +116,14 @@ export default function VisualPageBuilder() {
   const [viewport, setViewport] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
-  const [leftTab, setLeftTab] = useState<"components" | "layers" | "site">("components");
+  const [leftTab, setLeftTab] = useState<"components" | "layers" | "pages" | "site">("components");
+  const [blockSearch, setBlockSearch] = useState("");
   const [inspectorMode, setInspectorMode] = useState<"block" | "page" | "global">("page");
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+
+  // Clipboard & quick insert
+  const [copiedBlock, setCopiedBlock] = useState<PageBlock | null>(null);
+  const [quickInsertAtIdx, setQuickInsertAtIdx] = useState<number | null>(null);
 
   // History (Undo / Redo)
   const [history, setHistory] = useState<PageBlock[][]>([]);
@@ -120,8 +139,10 @@ export default function VisualPageBuilder() {
   const [showMediaModal, setShowMediaModal] = useState(false);
   const [mediaPickerCallback, setMediaPickerCallback] = useState<((url: string) => void) | null>(null);
   const [showNewPageModal, setShowNewPageModal] = useState(false);
+  const [newPageKind, setNewPageKind] = useState<"landing" | "blank">("landing");
   const [newPageTitle, setNewPageTitle] = useState("");
   const [newPageSlug, setNewPageSlug] = useState("");
+  const [newPageProductId, setNewPageProductId] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [newMediaUrl, setNewMediaUrl] = useState("");
   const [newMediaTitle, setNewMediaTitle] = useState("");
@@ -144,7 +165,6 @@ export default function VisualPageBuilder() {
     setTimeout(() => setStatusBanner(null), 3500);
   }, []);
 
-  // Load initial builder state
   const fetchBuilderState = useCallback(async () => {
     setLoading(true);
     try {
@@ -205,7 +225,6 @@ export default function VisualPageBuilder() {
     fetchBuilderState();
   }, [fetchBuilderState]);
 
-  // Check local recovery when switching pages
   useEffect(() => {
     if (!activeSlug || typeof window === "undefined") return;
     try {
@@ -221,7 +240,6 @@ export default function VisualPageBuilder() {
     setLocalRecoveryBlocks(null);
   }, [activeSlug]);
 
-  // Commit block changes with undo history + localStorage backup
   const updateActiveBlocks = useCallback(
     (nextBlocks: PageBlock[], recordHistory = true) => {
       setPages((prev) =>
@@ -267,7 +285,6 @@ export default function VisualPageBuilder() {
     }
   }, [history, historyIndex, updateActiveBlocks]);
 
-  // Keyboard shortcuts for Undo / Redo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -306,7 +323,6 @@ export default function VisualPageBuilder() {
     }
   };
 
-  // Block operations
   const insertBlockAt = (type: PageBlockType, index: number) => {
     const newBlk = createBlockInstance(type);
     const next = [...activeBlocks];
@@ -315,6 +331,21 @@ export default function VisualPageBuilder() {
     setSelectedBlockId(newBlk.id);
     setInspectorMode("block");
     setRightOpen(true);
+    setQuickInsertAtIdx(null);
+  };
+
+  const pasteCopiedBlockAt = (index: number) => {
+    if (!copiedBlock) return;
+    const cloned: PageBlock = {
+      ...JSON.parse(JSON.stringify(copiedBlock)),
+      id: `blk-${copiedBlock.type}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    };
+    const next = [...activeBlocks];
+    next.splice(index, 0, cloned);
+    updateActiveBlocks(next);
+    setSelectedBlockId(cloned.id);
+    setInspectorMode("block");
+    notify("ok", `Pasted "${cloned.label || cloned.type}"`);
   };
 
   const moveBlock = (fromIdx: number, toIdx: number) => {
@@ -360,7 +391,6 @@ export default function VisualPageBuilder() {
     updateActiveBlocks(next);
   };
 
-  // Drag & Drop handlers on canvas drop zones
   const handleDropAt = (e: React.DragEvent, targetIdx: number) => {
     e.preventDefault();
     e.stopPropagation();
@@ -383,7 +413,6 @@ export default function VisualPageBuilder() {
     setDropTargetIdx(null);
   };
 
-  // Save Draft / Publish Page
   const handleSavePage = async (mode: "draft" | "publish") => {
     if (!activePage) return;
     setSavingState(mode);
@@ -434,7 +463,6 @@ export default function VisualPageBuilder() {
     }
   };
 
-  // Save Global Header / Footer / Theme
   const handleSaveGlobal = async () => {
     setSavingState("global");
     try {
@@ -476,11 +504,22 @@ export default function VisualPageBuilder() {
     }
   };
 
-  // Create New Custom Page
   const handleCreatePage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPageTitle.trim()) return;
     try {
+      const pickedProduct = newPageProductId
+        ? products.find((p) => p.id === newPageProductId)
+        : undefined;
+      const initialBlocks =
+        newPageKind === "landing"
+          ? buildLandingFunnelBlocks(pickedProduct)
+          : [
+              createBlockInstance("heading", { text: newPageTitle.trim(), eyebrow: "New Page" }),
+              createBlockInstance("text"),
+              createBlockInstance("cta-banner"),
+            ];
+
       const res = await fetch("/api/admin/builder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -488,6 +527,7 @@ export default function VisualPageBuilder() {
           action: "create_page",
           title: newPageTitle.trim(),
           slug: newPageSlug.trim() || newPageTitle.trim(),
+          blocks: initialBlocks,
         }),
       });
       const data = await res.json();
@@ -500,18 +540,18 @@ export default function VisualPageBuilder() {
       setShowNewPageModal(false);
       setNewPageTitle("");
       setNewPageSlug("");
+      setNewPageProductId("");
       setActiveSlug(created.slug);
       setHistory([created.blocks]);
       setHistoryIndex(0);
       setSelectedBlockId(created.blocks[0]?.id || null);
       setInspectorMode(created.blocks[0] ? "block" : "page");
-      notify("ok", `Created page /pages/${created.slug}`);
+      notify("ok", `Created ${newPageKind === "landing" ? "Landing Page" : "Page"} /pages/${created.slug}`);
     } catch {
       notify("err", "Failed to create page");
     }
   };
 
-  // Delete Custom Page
   const handleDeleteCustomPage = async () => {
     if (!activePage || activePage.isSystem) return;
     if (!confirm(`Delete custom page "${activePage.title}" (/pages/${activePage.slug})?`)) return;
@@ -532,7 +572,6 @@ export default function VisualPageBuilder() {
     }
   };
 
-  // Media Library Upload & URL Add
   const handleUploadMediaFile = async (file: File) => {
     setUploadingMedia(true);
     try {
@@ -600,6 +639,13 @@ export default function VisualPageBuilder() {
     setShowMediaModal(true);
   };
 
+  const copyPagePublicUrl = () => {
+    if (!activePage || typeof window === "undefined" || !navigator.clipboard) return;
+    const full = `${window.location.origin}${activePage.publicUrl}`;
+    navigator.clipboard.writeText(full);
+    notify("ok", `Copied ${full}`);
+  };
+
   if (loading) {
     return (
       <div className="h-screen w-screen bg-[#0D0A14] text-white flex flex-col items-center justify-center gap-3">
@@ -609,14 +655,16 @@ export default function VisualPageBuilder() {
     );
   }
 
-  const blockGroups = ["Storefront", "Content & Media", "Conversion & Layout"] as const;
+  const systemPages = pages.filter((p) => p.isSystem);
+  const customLandingPages = pages.filter((p) => !p.isSystem);
+  const searchLower = blockSearch.trim().toLowerCase();
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#0C0814] text-slate-100 select-none">
       {/* ==================== TOP STUDIO HEADER BAR ==================== */}
-      <header className="h-14 bg-[#140B24] border-b border-purple-500/25 px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0 z-30">
-        {/* Left: Back + Page Selector */}
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="h-14 bg-[#140B24] border-b border-purple-500/25 px-3 sm:px-4 flex items-center justify-between gap-2.5 shrink-0 z-30">
+        {/* Left: Back + Page Switcher + New Landing Page */}
+        <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/admin"
             className="h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-purple-500/25 text-xs font-medium text-purple-100 inline-flex items-center gap-1.5 transition-colors shrink-0"
@@ -625,50 +673,66 @@ export default function VisualPageBuilder() {
             <span className="hidden sm:inline">Admin</span>
           </Link>
 
-          <div className="flex items-center gap-2 min-w-0">
-            <select
-              value={activeSlug}
-              onChange={(e) => handleSelectPage(e.target.value)}
-              className="h-8 px-2.5 rounded-lg bg-[#1E1035] border border-purple-500/35 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 cursor-pointer max-w-[180px] sm:max-w-[230px]"
-            >
-              {pages.map((p) => (
+          <select
+            value={activeSlug}
+            onChange={(e) => handleSelectPage(e.target.value)}
+            className="h-8 px-2.5 rounded-lg bg-[#1E1035] border border-purple-500/35 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 cursor-pointer max-w-[165px] sm:max-w-[210px]"
+          >
+            <optgroup label="Core Store Pages" className="bg-[#18042B]">
+              {systemPages.map((p) => (
                 <option key={p.slug} value={p.slug} className="bg-[#18042B]">
                   {p.title} ({p.publicUrl})
                 </option>
               ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setShowNewPageModal(true)}
-              className="h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-purple-500/25 text-xs text-amber-300 inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-              title="Create a new custom page"
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">New Page</span>
-            </button>
-
-            <span
-              className={`hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                activePage?.status === "PUBLISHED"
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  : "bg-amber-400/15 text-amber-300 border-amber-400/30"
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  activePage?.status === "PUBLISHED" ? "bg-emerald-400" : "bg-amber-400"
-                }`}
-              />
-              <span>{activePage?.status === "PUBLISHED" ? "Live" : "Draft"}</span>
-            </span>
-
-            {lastSavedText && (
-              <span className="hidden xl:inline text-[11px] text-purple-300/70 truncate">
-                {lastSavedText}
-              </span>
+            </optgroup>
+            {customLandingPages.length > 0 && (
+              <optgroup label="Landing & Custom Pages" className="bg-[#18042B]">
+                {customLandingPages.map((p) => (
+                  <option key={p.slug} value={p.slug} className="bg-[#18042B]">
+                    {p.title} ({p.publicUrl})
+                  </option>
+                ))}
+              </optgroup>
             )}
-          </div>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              setNewPageKind("landing");
+              setShowNewPageModal(true);
+            }}
+            className="h-8 px-2.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-medium text-amber-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            title="Create a new high-converting Landing Page"
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">+ Landing Page</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={copyPagePublicUrl}
+            className="hidden xl:inline-flex h-8 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-purple-500/25 text-[11px] text-purple-200 items-center gap-1 cursor-pointer"
+            title="Copy live page URL"
+          >
+            <Link2 className="w-3.5 h-3.5 text-amber-300" />
+            <span>Copy URL</span>
+          </button>
+
+          <span
+            className={`hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+              activePage?.status === "PUBLISHED"
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                : "bg-amber-400/15 text-amber-300 border-amber-400/30"
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                activePage?.status === "PUBLISHED" ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            />
+            <span>{activePage?.status === "PUBLISHED" ? "Live" : "Draft"}</span>
+          </span>
         </div>
 
         {/* Center: Viewport Switcher */}
@@ -698,8 +762,8 @@ export default function VisualPageBuilder() {
           })}
         </div>
 
-        {/* Right: Templates, Media, Undo/Redo, Preview, Save Draft, Publish */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Right: Undo/Redo, Templates, Media, Preview, Save Draft, Publish */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <div className="hidden lg:flex items-center gap-1 mr-1">
             <button
               type="button"
@@ -779,7 +843,7 @@ export default function VisualPageBuilder() {
         </div>
       </header>
 
-      {/* Local Recovery Banner (just like the reference screenshot) */}
+      {/* Local Recovery Banner */}
       {localRecoveryBlocks && (
         <div className="bg-amber-950/80 border-b border-amber-500/35 px-4 py-1.5 flex items-center justify-between text-xs text-amber-200 shrink-0">
           <div className="flex items-center gap-3">
@@ -837,12 +901,30 @@ export default function VisualPageBuilder() {
             {leftOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
             <span>Components</span>
           </button>
+
+          {copiedBlock && (
+            <button
+              type="button"
+              onClick={() => pasteCopiedBlockAt(activeBlocks.length)}
+              className="h-7 px-2.5 rounded bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 inline-flex items-center gap-1.5 text-[11px] cursor-pointer"
+              title="Paste copied block at bottom of page"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" />
+              <span>Paste &ldquo;{copiedBlock.label || copiedBlock.type}&rdquo;</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 text-purple-200/80">
           <span className="font-medium text-white">{activePage?.title}</span>
           <span className="text-purple-400">•</span>
           <span>{activeBlocks.length} sections</span>
+          {lastSavedText && (
+            <>
+              <span className="hidden md:inline text-purple-400">•</span>
+              <span className="hidden md:inline text-[11px] text-purple-300/70">{lastSavedText}</span>
+            </>
+          )}
           {hasUnsavedChanges && (
             <span className="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[10px]">
               Modified
@@ -876,13 +958,14 @@ export default function VisualPageBuilder() {
 
       {/* ==================== 3-PANE WORKSPACE ==================== */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* ---------- LEFT PANE: COMPONENTS, LAYERS & SITE CHROME ---------- */}
+        {/* ---------- LEFT PANE: BLOCKS, ELEMENTS, LAYERS, PAGES, SITE ---------- */}
         {leftOpen && (
           <aside className="w-72 bg-[#140B24] border-r border-purple-500/25 flex flex-col shrink-0 overflow-hidden">
-            <div className="grid grid-cols-3 border-b border-purple-500/20 text-xs font-medium">
+            <div className="grid grid-cols-4 border-b border-purple-500/20 text-[11px] font-medium">
               {[
                 { id: "components", label: "Blocks", icon: Box },
                 { id: "layers", label: "Layers", icon: Layers },
+                { id: "pages", label: "Landing", icon: Rocket },
                 { id: "site", label: "Site", icon: Settings2 },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -892,7 +975,7 @@ export default function VisualPageBuilder() {
                     key={tab.id}
                     type="button"
                     onClick={() => setLeftTab(tab.id as any)}
-                    className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                    className={`py-2.5 flex flex-col items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer ${
                       active
                         ? "border-amber-400 text-amber-300 bg-white/5"
                         : "border-transparent text-purple-300/75 hover:text-white"
@@ -905,59 +988,92 @@ export default function VisualPageBuilder() {
               })}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-5">
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
               {leftTab === "components" && (
                 <>
-                  <p className="text-[11px] text-purple-300/75 leading-relaxed">
-                    Drag any block onto the canvas or click <strong className="text-amber-300">+</strong> to add it.
-                  </p>
-                  {blockGroups.map((group) => (
-                    <div key={group} className="space-y-2">
-                      <p className="text-[11px] font-semibold text-purple-300/80 uppercase tracking-wider px-1">
-                        {group}
-                      </p>
-                      <div className="space-y-1.5">
-                        {BLOCK_CATALOG.filter((b) => b.category === group).map((item) => (
-                          <div
-                            key={item.type}
-                            draggable
-                            onDragStart={() => {
-                              setDraggedNewType(item.type);
-                              setDraggedBlockId(null);
-                            }}
-                            onDragEnd={() => {
-                              setDraggedNewType(null);
-                              setDropTargetIdx(null);
-                            }}
-                            className="group p-2.5 rounded-xl bg-[#1C1030] hover:bg-[#251540] border border-purple-500/25 hover:border-amber-400/50 transition-colors flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <GripVertical className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-medium text-white truncate">{item.name}</p>
-                                <p className="text-[10px] text-purple-300/70 truncate">{item.description}</p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => insertBlockAt(item.type, activeBlocks.length)}
-                              className="w-6 h-6 rounded-md bg-purple-900/70 hover:bg-amber-400 text-purple-200 hover:text-slate-950 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                              title={`Add ${item.name}`}
+                  {/* Quick Block & Element Search */}
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Search blocks & elements..."
+                      value={blockSearch}
+                      onChange={(e) => setBlockSearch(e.target.value)}
+                      className="w-full h-8 pl-8 pr-7 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white placeholder-purple-400/60 focus:outline-none focus:border-amber-400"
+                    />
+                    <Search className="w-3.5 h-3.5 text-purple-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                    {blockSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setBlockSearch("")}
+                        className="absolute right-2 top-2 text-purple-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {BLOCK_GROUPS.map((group) => {
+                    const items = BLOCK_CATALOG.filter(
+                      (b) =>
+                        b.category === group &&
+                        (!searchLower ||
+                          b.name.toLowerCase().includes(searchLower) ||
+                          b.description.toLowerCase().includes(searchLower) ||
+                          b.category.toLowerCase().includes(searchLower))
+                    );
+                    if (items.length === 0) return null;
+
+                    return (
+                      <div key={group} className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <p className="text-[11px] font-semibold text-amber-300/90 uppercase tracking-wider">
+                            {group}
+                          </p>
+                          <span className="text-[10px] text-purple-400">{items.length}</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {items.map((item) => (
+                            <div
+                              key={item.type}
+                              draggable
+                              onDragStart={() => {
+                                setDraggedNewType(item.type);
+                                setDraggedBlockId(null);
+                              }}
+                              onDragEnd={() => {
+                                setDraggedNewType(null);
+                                setDropTargetIdx(null);
+                              }}
+                              className="group p-2.5 rounded-xl bg-[#1C1030] hover:bg-[#251540] border border-purple-500/25 hover:border-amber-400/50 transition-colors flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
                             >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
+                              <div className="flex items-center gap-2 min-w-0">
+                                <GripVertical className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-medium text-white truncate">{item.name}</p>
+                                  <p className="text-[10px] text-purple-300/70 truncate">{item.description}</p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => insertBlockAt(item.type, activeBlocks.length)}
+                                className="w-6 h-6 rounded-md bg-purple-900/70 hover:bg-amber-400 text-purple-200 hover:text-slate-950 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                                title={`Add ${item.name}`}
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </>
               )}
 
               {leftTab === "layers" && (
                 <div className="space-y-2">
                   <p className="text-[11px] text-purple-300/75 mb-2">
-                    Click a layer to edit, or use arrows / drag to reorder.
+                    Click a layer to edit, or drag to reorder.
                   </p>
                   {activeBlocks.length === 0 ? (
                     <div className="p-4 rounded-xl border border-dashed border-purple-500/30 text-center text-xs text-purple-300/70">
@@ -1027,6 +1143,79 @@ export default function VisualPageBuilder() {
                 </div>
               )}
 
+              {leftTab === "pages" && (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPageKind("landing");
+                      setShowNewPageModal(true);
+                    }}
+                    className="w-full h-9 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    <span>Create New Landing Page</span>
+                  </button>
+
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-amber-300/90 uppercase tracking-wider px-1">
+                      Landing &amp; Custom Pages ({customLandingPages.length})
+                    </p>
+                    {customLandingPages.length === 0 ? (
+                      <div className="p-3.5 rounded-xl border border-dashed border-purple-500/30 text-xs text-purple-300/75 leading-relaxed">
+                        No landing pages yet. Click above to build a high-converting COD landing page for any product.
+                      </div>
+                    ) : (
+                      customLandingPages.map((p) => (
+                        <div
+                          key={p.slug}
+                          onClick={() => handleSelectPage(p.slug)}
+                          className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                            activeSlug === p.slug
+                              ? "bg-amber-400/15 border-amber-400 text-amber-200"
+                              : "bg-[#1C1030] border-purple-500/20 text-purple-100 hover:border-purple-400/50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium truncate">{p.title}</span>
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                p.status === "PUBLISHED"
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : "bg-amber-400/20 text-amber-300"
+                              }`}
+                            >
+                              {p.status === "PUBLISHED" ? "Live" : "Draft"}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-purple-300/70 truncate mt-1">{p.publicUrl}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-purple-500/20">
+                    <p className="text-[11px] font-semibold text-purple-300/80 uppercase tracking-wider px-1">
+                      Core Store Pages
+                    </p>
+                    {systemPages.map((p) => (
+                      <div
+                        key={p.slug}
+                        onClick={() => handleSelectPage(p.slug)}
+                        className={`p-2 rounded-xl border text-xs cursor-pointer flex items-center justify-between ${
+                          activeSlug === p.slug
+                            ? "bg-amber-400/15 border-amber-400 text-amber-200"
+                            : "bg-[#1C1030] border-purple-500/20 text-purple-100 hover:border-purple-400/50"
+                        }`}
+                      >
+                        <span className="truncate">{p.title}</span>
+                        <span className="text-[10px] text-purple-300/70">{p.publicUrl}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {leftTab === "site" && (
                 <div className="space-y-3">
                   <p className="text-[11px] text-purple-300/75">
@@ -1040,7 +1229,7 @@ export default function VisualPageBuilder() {
                     }}
                     className="w-full p-3 rounded-xl bg-[#1C1030] hover:bg-[#251540] border border-purple-500/30 text-left space-y-1 transition-colors cursor-pointer"
                   >
-                    <p className="text-xs font-semibold text-amber-300">Header, Brand & Colors</p>
+                    <p className="text-xs font-semibold text-amber-300">Header, Brand &amp; Colors</p>
                     <p className="text-[11px] text-purple-200/75">
                       Announcement bar, store logo text, navigation menu, and purple/gold palette.
                     </p>
@@ -1053,7 +1242,7 @@ export default function VisualPageBuilder() {
                     }}
                     className="w-full p-3 rounded-xl bg-[#1C1030] hover:bg-[#251540] border border-purple-500/30 text-left space-y-1 transition-colors cursor-pointer"
                   >
-                    <p className="text-xs font-semibold text-amber-300">Footer & Store Contact</p>
+                    <p className="text-xs font-semibold text-amber-300">Footer &amp; Store Contact</p>
                     <p className="text-[11px] text-purple-200/75">
                       Phone, WhatsApp, email, address, hours, and footer copyright text.
                     </p>
@@ -1126,13 +1315,13 @@ export default function VisualPageBuilder() {
               </div>
               <div className="absolute inset-0 bg-amber-400/0 group-hover:bg-amber-400/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none">
                 <span className="px-2.5 py-1 rounded-full bg-[#120220]/90 text-amber-300 text-[11px] font-medium border border-amber-400/40">
-                  Click to Edit Header & Brand
+                  Click to Edit Header &amp; Brand
                 </span>
               </div>
             </div>
 
             {/* Canvas Blocks Stack */}
-            <div className="flex-1 divide-y divide-transparent">
+            <div className="flex-1">
               {activeBlocks.length === 0 ? (
                 <div
                   onDragOver={(e) => {
@@ -1149,7 +1338,7 @@ export default function VisualPageBuilder() {
                   <Sparkles className="w-8 h-8 text-amber-400 mx-auto" />
                   <p className="text-sm font-medium text-white">This page has no sections yet</p>
                   <p className="text-xs text-purple-200/75">
-                    Drag a block from the left panel here, or click Templates at the top.
+                    Drag a block or element from the left panel here, or click Templates at the top.
                   </p>
                 </div>
               ) : (
@@ -1157,7 +1346,7 @@ export default function VisualPageBuilder() {
                   const isSelected = selectedBlockId === block.id && inspectorMode === "block";
                   return (
                     <div key={block.id} className="relative">
-                      {/* Drop Zone Above Block */}
+                      {/* Drop Zone + Quick Insert Strip Above Block */}
                       <div
                         onDragOver={(e) => {
                           e.preventDefault();
@@ -1165,14 +1354,35 @@ export default function VisualPageBuilder() {
                         }}
                         onDragLeave={() => setDropTargetIdx(null)}
                         onDrop={(e) => handleDropAt(e, idx)}
-                        className={`transition-all ${
-                          draggedBlockId || draggedNewType ? "h-4 -my-1 z-20 relative" : "h-0"
-                        } flex items-center justify-center`}
+                        className={`relative z-20 flex items-center justify-center transition-all ${
+                          draggedBlockId || draggedNewType ? "h-5 -my-1" : "h-3 -my-1.5 group/ins"
+                        }`}
                       >
-                        {dropTargetIdx === idx && (
+                        {dropTargetIdx === idx ? (
                           <div className="w-full h-1.5 bg-amber-400 rounded-full shadow-lg" />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setQuickInsertAtIdx(quickInsertAtIdx === idx ? null : idx);
+                            }}
+                            className="opacity-0 group-hover/ins:opacity-100 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-semibold shadow-md transition-opacity cursor-pointer flex items-center gap-1"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Insert</span>
+                          </button>
                         )}
                       </div>
+
+                      {quickInsertAtIdx === idx && (
+                        <QuickInsertBar
+                          onSelect={(t) => insertBlockAt(t, idx)}
+                          onPaste={copiedBlock ? () => pasteCopiedBlockAt(idx) : undefined}
+                          copiedLabel={copiedBlock?.label || copiedBlock?.type}
+                          onClose={() => setQuickInsertAtIdx(null)}
+                        />
+                      )}
 
                       {/* Selectable & Draggable Block Wrapper */}
                       <div
@@ -1229,6 +1439,17 @@ export default function VisualPageBuilder() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => {
+                              setCopiedBlock(JSON.parse(JSON.stringify(block)));
+                              notify("ok", `Copied "${block.label || block.type}" to clipboard`);
+                            }}
+                            className="p-1 rounded hover:bg-white/10 text-amber-300 cursor-pointer"
+                            title="Copy block to paste on any page"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => duplicateBlock(idx)}
                             className="p-1 rounded hover:bg-white/10 text-purple-200 cursor-pointer"
                             title="Duplicate"
@@ -1267,26 +1488,44 @@ export default function VisualPageBuilder() {
                 })
               )}
 
-              {/* Bottom Drop Zone */}
-              {activeBlocks.length > 0 && (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDropTargetIdx(activeBlocks.length);
-                  }}
-                  onDragLeave={() => setDropTargetIdx(null)}
-                  onDrop={(e) => handleDropAt(e, activeBlocks.length)}
-                  className={`transition-all px-4 ${
-                    draggedBlockId || draggedNewType ? "py-6" : "py-3"
-                  } flex items-center justify-center`}
-                >
-                  {dropTargetIdx === activeBlocks.length ? (
-                    <div className="w-full h-1.5 bg-amber-400 rounded-full shadow-lg" />
-                  ) : (draggedBlockId || draggedNewType) ? (
-                    <span className="text-xs text-amber-300/80">Drop here to place at bottom</span>
-                  ) : null}
-                </div>
-              )}
+              {/* Bottom Drop Zone + Insert Button */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDropTargetIdx(activeBlocks.length);
+                }}
+                onDragLeave={() => setDropTargetIdx(null)}
+                onDrop={(e) => handleDropAt(e, activeBlocks.length)}
+                className="py-5 px-4 flex flex-col items-center justify-center gap-2"
+              >
+                {dropTargetIdx === activeBlocks.length ? (
+                  <div className="w-full h-1.5 bg-amber-400 rounded-full shadow-lg" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuickInsertAtIdx(
+                        quickInsertAtIdx === activeBlocks.length ? null : activeBlocks.length
+                      )
+                    }
+                    className="h-8 px-3.5 rounded-full border border-dashed border-purple-500/40 hover:border-amber-400 text-xs text-purple-200 hover:text-amber-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Block or Element</span>
+                  </button>
+                )}
+
+                {quickInsertAtIdx === activeBlocks.length && (
+                  <div className="w-full">
+                    <QuickInsertBar
+                      onSelect={(t) => insertBlockAt(t, activeBlocks.length)}
+                      onPaste={copiedBlock ? () => pasteCopiedBlockAt(activeBlocks.length) : undefined}
+                      copiedLabel={copiedBlock?.label || copiedBlock?.type}
+                      onClose={() => setQuickInsertAtIdx(null)}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Clickable Footer Preview Strip */}
@@ -1339,7 +1578,7 @@ export default function VisualPageBuilder() {
                 </h3>
                 <p className="text-[11px] text-purple-300/70">
                   {inspectorMode === "block" && selectedBlock
-                    ? `Block ID: ${selectedBlock.id}`
+                    ? `Type: ${selectedBlock.type}`
                     : inspectorMode === "global"
                     ? "Applies across all storefront pages"
                     : `Route: ${activePage?.publicUrl}`}
@@ -1368,19 +1607,18 @@ export default function VisualPageBuilder() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-5 select-text">
-              {/* ----- BLOCK INSPECTOR ----- */}
               {inspectorMode === "block" && selectedBlock ? (
                 <BlockInspectorForm
                   block={selectedBlock}
+                  products={products}
                   onChange={updateSelectedBlock}
                   onPickMedia={openMediaPicker}
                 />
               ) : inspectorMode === "global" ? (
-                /* ----- GLOBAL HEADER / FOOTER / BRAND INSPECTOR ----- */
                 <div className="space-y-5 text-xs">
                   <div className="space-y-3">
                     <p className="font-semibold text-amber-300 uppercase tracking-wider text-[11px]">
-                      Brand & Colors
+                      Brand &amp; Colors
                     </p>
                     <InspectorInput
                       label="Store Name"
@@ -1458,7 +1696,7 @@ export default function VisualPageBuilder() {
 
                   <div className="pt-4 border-t border-purple-500/20 space-y-3">
                     <p className="font-semibold text-amber-300 uppercase tracking-wider text-[11px]">
-                      Footer & Store Contact
+                      Footer &amp; Store Contact
                     </p>
                     <InspectorTextarea
                       label="Footer About Text"
@@ -1572,11 +1810,10 @@ export default function VisualPageBuilder() {
                     ) : (
                       <Save className="w-4 h-4" />
                     )}
-                    <span>Save Site Header, Footer & Brand</span>
+                    <span>Save Site Header, Footer &amp; Brand</span>
                   </button>
                 </div>
               ) : activePage ? (
-                /* ----- PAGE SETTINGS & SEO INSPECTOR ----- */
                 <div className="space-y-4 text-xs">
                   <InspectorInput
                     label="Page Title"
@@ -1642,7 +1879,7 @@ export default function VisualPageBuilder() {
       {/* ==================== TEMPLATES MODAL ==================== */}
       {showTemplatesModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#160B28] border border-purple-500/35 rounded-2xl shadow-2xl overflow-hidden">
+          <div className="w-full max-w-3xl bg-[#160B28] border border-purple-500/35 rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-purple-500/20 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-white">Apply a Page Template</h3>
@@ -1658,14 +1895,14 @@ export default function VisualPageBuilder() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[70vh] overflow-y-auto">
               {PAGE_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => {
                     if (bootstrap?.themeConfig) {
-                      const next = tpl.createBlocks(bootstrap.themeConfig);
+                      const next = tpl.createBlocks(bootstrap.themeConfig, products[0]);
                       updateActiveBlocks(next);
                       setSelectedBlockId(next[0]?.id || null);
                       setInspectorMode(next[0] ? "block" : "page");
@@ -1709,7 +1946,6 @@ export default function VisualPageBuilder() {
               </button>
             </div>
 
-            {/* Upload / Add URL Bar */}
             <div className="p-4 border-b border-purple-500/20 bg-[#110820] flex flex-col sm:flex-row gap-3">
               <input
                 ref={fileInputRef}
@@ -1796,15 +2032,18 @@ export default function VisualPageBuilder() {
         </div>
       )}
 
-      {/* ==================== NEW CUSTOM PAGE MODAL ==================== */}
+      {/* ==================== NEW LANDING / CUSTOM PAGE MODAL ==================== */}
       {showNewPageModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleCreatePage}
-            className="w-full max-w-md bg-[#160B28] border border-purple-500/35 rounded-2xl shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg bg-[#160B28] border border-purple-500/35 rounded-2xl shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-white">Create New Dynamic Page</h3>
+              <div className="flex items-center gap-2">
+                <Rocket className="w-4 h-4 text-amber-300" />
+                <h3 className="text-sm font-semibold text-white">Create New Landing or Custom Page</h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowNewPageModal(false)}
@@ -1813,6 +2052,38 @@ export default function VisualPageBuilder() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setNewPageKind("landing")}
+                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                  newPageKind === "landing"
+                    ? "bg-amber-400/15 border-amber-400 text-amber-200"
+                    : "bg-[#0C0616] border-purple-500/25 text-purple-200"
+                }`}
+              >
+                <p className="text-xs font-semibold">COD Landing Funnel</p>
+                <p className="text-[11px] opacity-80 mt-0.5">
+                  Hero, stats, benefits, comparison, reviews &amp; instant order form
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewPageKind("blank")}
+                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                  newPageKind === "blank"
+                    ? "bg-amber-400/15 border-amber-400 text-amber-200"
+                    : "bg-[#0C0616] border-purple-500/25 text-purple-200"
+                }`}
+              >
+                <p className="text-xs font-semibold">Blank / Custom Page</p>
+                <p className="text-[11px] opacity-80 mt-0.5">
+                  Clean starter canvas to compose with Elements &amp; Blocks
+                </p>
+              </button>
+            </div>
+
             <InspectorInput
               label="Page Title *"
               value={newPageTitle}
@@ -1822,14 +2093,35 @@ export default function VisualPageBuilder() {
                   setNewPageSlug(v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
                 }
               }}
-              placeholder="e.g. Eid Gift Bundles"
+              placeholder="e.g. Talking Flashcards Offer"
             />
             <InspectorInput
-              label="URL Slug (accessible at /pages/slug)"
+              label="URL Slug (live at /pages/slug)"
               value={newPageSlug}
               onChange={setNewPageSlug}
-              placeholder="e.g. eid-gift-bundles"
+              placeholder="e.g. talking-flashcards-offer"
             />
+
+            {newPageKind === "landing" && products.length > 0 && (
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-purple-200">
+                  Link Featured Product (Auto-fills Hero &amp; COD Order Form)
+                </span>
+                <select
+                  value={newPageProductId}
+                  onChange={(e) => setNewPageProductId(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+                >
+                  <option value="">Default Sample Product</option>
+                  {products.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      {prod.name} (৳{prod.price})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -1840,14 +2132,67 @@ export default function VisualPageBuilder() {
               </button>
               <button
                 type="submit"
-                className="h-9 px-5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs cursor-pointer"
+                className="h-9 px-5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
-                Create Page
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Create Page</span>
               </button>
             </div>
           </form>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ==================== QUICK INSERT PICKER BAR ==================== */
+
+function QuickInsertBar({
+  onSelect,
+  onPaste,
+  copiedLabel,
+  onClose,
+}: {
+  onSelect: (type: PageBlockType) => void;
+  onPaste?: () => void;
+  copiedLabel?: string;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="mx-4 my-2 p-3 rounded-xl bg-[#1A0D30] border border-amber-400/45 shadow-2xl space-y-2.5"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-amber-300">Quick Insert Section or Element</span>
+        <div className="flex items-center gap-2">
+          {onPaste && (
+            <button
+              type="button"
+              onClick={onPaste}
+              className="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <ClipboardPaste className="w-3 h-3" />
+              <span>Paste {copiedLabel}</span>
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="text-purple-300 hover:text-white cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {BLOCK_CATALOG.map((item) => (
+          <button
+            key={item.type}
+            type="button"
+            onClick={() => onSelect(item.type)}
+            className="px-2.5 py-1.5 rounded-lg bg-[#120220] hover:bg-amber-400 text-purple-100 hover:text-slate-950 border border-purple-500/30 text-[11px] font-medium transition-colors cursor-pointer"
+          >
+            + {item.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1963,10 +2308,12 @@ function InspectorMediaField({
 
 function BlockInspectorForm({
   block,
+  products,
   onChange,
   onPickMedia,
 }: {
   block: PageBlock;
+  products: any[];
   onChange: (updater: (blk: PageBlock) => PageBlock) => void;
   onPickMedia: (cb: (url: string) => void) => void;
 }) {
@@ -1980,7 +2327,6 @@ function BlockInspectorForm({
 
   return (
     <div className="space-y-5 text-xs">
-      {/* General Block Label & Visibility */}
       <div className="space-y-2.5 pb-4 border-b border-purple-500/20">
         <InspectorInput
           label="Section Label"
@@ -1994,7 +2340,6 @@ function BlockInspectorForm({
         />
       </div>
 
-      {/* Block-Specific Editors */}
       {block.type === "hero" && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2.5">
@@ -2039,7 +2384,8 @@ function BlockInspectorForm({
                       taglineDesc: "Explore safe, authentic essentials for your family.",
                       ctaText: "Explore Now",
                       ctaLink: "/#catalogue",
-                      prizeImg: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1600&q=85",
+                      prizeImg:
+                        "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1600&q=85",
                     },
                   ]);
                 }}
@@ -2062,12 +2408,12 @@ function BlockInspectorForm({
                     {(block.props.slides || []).length > 1 && (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={() =>
                           setProp(
                             "slides",
                             (block.props.slides || []).filter((_: any, i: number) => i !== idx)
-                          );
-                        }}
+                          )
+                        }
                         className="text-rose-300 hover:text-rose-200 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2252,6 +2598,506 @@ function BlockInspectorForm({
         </div>
       )}
 
+      {block.type === "landing-hero" && (
+        <div className="space-y-3">
+          <InspectorInput label="Badge" value={block.props.badge || ""} onChange={(v) => setProp("badge", v)} />
+          <InspectorInput label="Headline" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorInput label="Gold Highlight" value={block.props.highlight || ""} onChange={(v) => setProp("highlight", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={3} />
+          <div className="grid grid-cols-3 gap-2">
+            <InspectorInput label="Price" value={block.props.priceText || ""} onChange={(v) => setProp("priceText", v)} />
+            <InspectorInput label="Compare At" value={block.props.comparePriceText || ""} onChange={(v) => setProp("comparePriceText", v)} />
+            <InspectorInput label="Save Tag" value={block.props.saveBadge || ""} onChange={(v) => setProp("saveBadge", v)} />
+          </div>
+          <InspectorTextarea
+            label="Highlights (one per line)"
+            value={(block.props.bullets || []).join("\n")}
+            onChange={(v) => setProp("bullets", v.split("\n").filter((x: string) => x.trim()))}
+            rows={4}
+          />
+          <InspectorMediaField
+            label="Product / Offer Image"
+            value={block.props.imageUrl || ""}
+            onChange={(v) => setProp("imageUrl", v)}
+            onPickMedia={onPickMedia}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <InspectorInput label="CTA Text" value={block.props.primaryCtaText || ""} onChange={(v) => setProp("primaryCtaText", v)} />
+            <InspectorInput label="CTA Link" value={block.props.primaryCtaLink || ""} onChange={(v) => setProp("primaryCtaLink", v)} />
+          </div>
+          <InspectorToggle label="Show WhatsApp Button" checked={block.props.showWhatsApp !== false} onChange={(v) => setProp("showWhatsApp", v)} />
+        </div>
+      )}
+
+      {block.type === "cod-order-form" && (
+        <div className="space-y-3">
+          <label className="block space-y-1">
+            <span className="text-[11px] font-medium text-amber-300">Linked Catalog Product *</span>
+            <select
+              value={block.props.productId || ""}
+              onChange={(e) => setProp("productId", e.target.value)}
+              className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/35 text-xs text-white"
+            >
+              <option value="">Auto (First Active Product)</option>
+              {products.map((prod) => (
+                <option key={prod.id} value={prod.id}>
+                  {prod.name} (৳{prod.price})
+                </option>
+              ))}
+            </select>
+          </label>
+          <InspectorInput label="Badge" value={block.props.badge || ""} onChange={(v) => setProp("badge", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
+          <InspectorInput label="Submit Button Text" value={block.props.submitBtnText || ""} onChange={(v) => setProp("submitBtnText", v)} />
+          <InspectorInput label="Urgency Footnote" value={block.props.urgencyNote || ""} onChange={(v) => setProp("urgencyNote", v)} />
+          <InspectorToggle label="Show Coupon Code Field" checked={block.props.showCouponField !== false} onChange={(v) => setProp("showCouponField", v)} />
+        </div>
+      )}
+
+      {block.type === "feature-grid" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <label className="block space-y-1">
+            <span className="text-[11px] font-medium text-purple-200">Columns</span>
+            <select
+              value={block.props.columns || 3}
+              onChange={(e) => setProp("columns", Number(e.target.value))}
+              className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+            >
+              <option value={3}>3 Columns</option>
+              <option value={4}>4 Columns</option>
+            </select>
+          </label>
+          <div className="flex items-center justify-between pt-2">
+            <span className="font-semibold text-amber-300">Feature Cards</span>
+            <button
+              type="button"
+              onClick={() =>
+                setProp("items", [
+                  ...(block.props.items || []),
+                  { icon: "Sparkles", title: "New Benefit", description: "Describe this benefit." },
+                ])
+              }
+              className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
+            >
+              + Add
+            </button>
+          </div>
+          {(block.props.items || []).map((it: any, idx: number) => (
+            <div key={idx} className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+              <div className="flex justify-between items-center">
+                <select
+                  value={it.icon || "Sparkles"}
+                  onChange={(e) => {
+                    const next = [...(block.props.items || [])];
+                    next[idx] = { ...next[idx], icon: e.target.value };
+                    setProp("items", next);
+                  }}
+                  className="h-7 px-2 rounded bg-[#18042B] border border-purple-500/30 text-[11px] text-white"
+                >
+                  <option value="Sparkles">Sparkles</option>
+                  <option value="ShieldCheck">Shield</option>
+                  <option value="Truck">Truck</option>
+                  <option value="Clock">Clock</option>
+                  <option value="RefreshCw">Refresh</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setProp("items", (block.props.items || []).filter((_: any, i: number) => i !== idx))}
+                  className="text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <InspectorInput
+                label="Title"
+                value={it.title || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.items || [])];
+                  next[idx] = { ...next[idx], title: v };
+                  setProp("items", next);
+                }}
+              />
+              <InspectorTextarea
+                label="Description"
+                value={it.description || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.items || [])];
+                  next[idx] = { ...next[idx], description: v };
+                  setProp("items", next);
+                }}
+                rows={2}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {block.type === "comparison" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <div className="grid grid-cols-2 gap-2">
+            <InspectorInput label="Our Column Title" value={block.props.leftTitle || ""} onChange={(v) => setProp("leftTitle", v)} />
+            <InspectorInput label="Other Column Title" value={block.props.rightTitle || ""} onChange={(v) => setProp("rightTitle", v)} />
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <span className="font-semibold text-amber-300">Rows</span>
+            <button
+              type="button"
+              onClick={() =>
+                setProp("rows", [
+                  ...(block.props.rows || []),
+                  { feature: "Feature", ours: "Verified", theirs: "Standard" },
+                ])
+              }
+              className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
+            >
+              + Add Row
+            </button>
+          </div>
+          {(block.props.rows || []).map((r: any, idx: number) => (
+            <div key={idx} className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-amber-300">Row #{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setProp("rows", (block.props.rows || []).filter((_: any, i: number) => i !== idx))}
+                  className="text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <InspectorInput
+                label="Feature"
+                value={r.feature || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.rows || [])];
+                  next[idx] = { ...next[idx], feature: v };
+                  setProp("rows", next);
+                }}
+              />
+              <InspectorInput
+                label="Ours"
+                value={r.ours || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.rows || [])];
+                  next[idx] = { ...next[idx], ours: v };
+                  setProp("rows", next);
+                }}
+              />
+              <InspectorInput
+                label="Theirs"
+                value={r.theirs || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.rows || [])];
+                  next[idx] = { ...next[idx], theirs: v };
+                  setProp("rows", next);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {block.type === "stats-bar" && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-amber-300">Stats</span>
+            <button
+              type="button"
+              onClick={() =>
+                setProp("items", [
+                  ...(block.props.items || []),
+                  { value: "100%", label: "Safe Quality", subtext: "Tested" },
+                ])
+              }
+              className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
+            >
+              + Add Stat
+            </button>
+          </div>
+          {(block.props.items || []).map((st: any, idx: number) => (
+            <div key={idx} className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-amber-300">Stat #{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setProp("items", (block.props.items || []).filter((_: any, i: number) => i !== idx))}
+                  className="text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <InspectorInput
+                label="Big Value"
+                value={st.value || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.items || [])];
+                  next[idx] = { ...next[idx], value: v };
+                  setProp("items", next);
+                }}
+              />
+              <InspectorInput
+                label="Label"
+                value={st.label || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.items || [])];
+                  next[idx] = { ...next[idx], label: v };
+                  setProp("items", next);
+                }}
+              />
+              <InspectorInput
+                label="Subtext"
+                value={st.subtext || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.items || [])];
+                  next[idx] = { ...next[idx], subtext: v };
+                  setProp("items", next);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {block.type === "heading" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading Text" value={block.props.text || ""} onChange={(v) => setProp("text", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Size</span>
+              <select
+                value={block.props.level || "h2"}
+                onChange={(e) => setProp("level", e.target.value)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="h1">Display (H1)</option>
+                <option value="h2">Section (H2)</option>
+                <option value="h3">Subhead (H3)</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Alignment</span>
+              <select
+                value={block.props.align || "left"}
+                onChange={(e) => setProp("align", e.target.value)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      )}
+
+      {block.type === "text" && (
+        <div className="space-y-3">
+          <InspectorTextarea label="Paragraph Text" value={block.props.body || ""} onChange={(v) => setProp("body", v)} rows={6} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Text Size</span>
+              <select
+                value={block.props.size || "base"}
+                onChange={(e) => setProp("size", e.target.value)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="sm">Small</option>
+                <option value="base">Normal</option>
+                <option value="lg">Large</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Alignment</span>
+              <select
+                value={block.props.align || "left"}
+                onChange={(e) => setProp("align", e.target.value)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      )}
+
+      {block.type === "image" && (
+        <div className="space-y-3">
+          <InspectorMediaField
+            label="Image"
+            value={block.props.imageUrl || ""}
+            onChange={(v) => setProp("imageUrl", v)}
+            onPickMedia={onPickMedia}
+          />
+          <InspectorInput label="Alt Text" value={block.props.alt || ""} onChange={(v) => setProp("alt", v)} />
+          <InspectorInput label="Caption (optional)" value={block.props.caption || ""} onChange={(v) => setProp("caption", v)} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Aspect Ratio</span>
+              <select
+                value={block.props.aspectRatio || "16/9"}
+                onChange={(e) => setProp("aspectRatio", e.target.value)}
+                className="w-full h-9 px-2 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="16/9">16:9 Wide</option>
+                <option value="4/3">4:3 Standard</option>
+                <option value="1/1">1:1 Square</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-purple-200">Max Width</span>
+              <select
+                value={block.props.maxWidth || "full"}
+                onChange={(e) => setProp("maxWidth", e.target.value)}
+                className="w-full h-9 px-2 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+              >
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
+                <option value="full">Full Container</option>
+              </select>
+            </label>
+          </div>
+          <InspectorInput label="Click Link URL (opt)" value={block.props.linkUrl || ""} onChange={(v) => setProp("linkUrl", v)} />
+          <InspectorToggle label="Rounded Corners" checked={block.props.rounded !== false} onChange={(v) => setProp("rounded", v)} />
+        </div>
+      )}
+
+      {block.type === "gallery" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <label className="block space-y-1">
+            <span className="text-[11px] font-medium text-purple-200">Columns</span>
+            <select
+              value={block.props.columns || 3}
+              onChange={(e) => setProp("columns", Number(e.target.value))}
+              className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+            >
+              <option value={2}>2 Columns</option>
+              <option value={3}>3 Columns</option>
+              <option value={4}>4 Columns</option>
+            </select>
+          </label>
+          <div className="flex items-center justify-between pt-2">
+            <span className="font-semibold text-amber-300">Gallery Photos</span>
+            <button
+              type="button"
+              onClick={() =>
+                setProp("images", [
+                  ...(block.props.images || []),
+                  {
+                    url: "https://images.unsplash.com/photo-1522771930-78848d9293e8?auto=format&fit=crop&w=800&q=80",
+                    caption: "Photo",
+                  },
+                ])
+              }
+              className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
+            >
+              + Add Photo
+            </button>
+          </div>
+          {(block.props.images || []).map((im: any, idx: number) => (
+            <div key={idx} className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-amber-300">Photo #{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setProp("images", (block.props.images || []).filter((_: any, i: number) => i !== idx))}
+                  className="text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <InspectorMediaField
+                label="Image"
+                value={im.url || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.images || [])];
+                  next[idx] = { ...next[idx], url: v };
+                  setProp("images", next);
+                }}
+                onPickMedia={onPickMedia}
+              />
+              <InspectorInput
+                label="Caption"
+                value={im.caption || ""}
+                onChange={(v) => {
+                  const next = [...(block.props.images || [])];
+                  next[idx] = { ...next[idx], caption: v };
+                  setProp("images", next);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {block.type === "buttons" && (
+        <div className="space-y-3">
+          <label className="block space-y-1">
+            <span className="text-[11px] font-medium text-purple-200">Alignment</span>
+            <select
+              value={block.props.align || "center"}
+              onChange={(e) => setProp("align", e.target.value)}
+              className="w-full h-9 px-2.5 rounded-lg bg-[#0C0616] border border-purple-500/30 text-xs text-white"
+            >
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+          <div className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+            <p className="text-amber-300 font-semibold">Primary Button</p>
+            <InspectorInput label="Label" value={block.props.primaryText || ""} onChange={(v) => setProp("primaryText", v)} />
+            <InspectorInput label="Link" value={block.props.primaryLink || ""} onChange={(v) => setProp("primaryLink", v)} />
+            <select
+              value={block.props.primaryStyle || "gold"}
+              onChange={(e) => setProp("primaryStyle", e.target.value)}
+              className="w-full h-8 px-2 rounded bg-[#18042B] border border-purple-500/30 text-xs text-white"
+            >
+              <option value="gold">Gold Accent</option>
+              <option value="purple">Royal Purple</option>
+              <option value="outline">Outline</option>
+            </select>
+          </div>
+          <div className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+            <p className="text-purple-200 font-semibold">Secondary Button (optional)</p>
+            <InspectorInput label="Label" value={block.props.secondaryText || ""} onChange={(v) => setProp("secondaryText", v)} />
+            <InspectorInput label="Link" value={block.props.secondaryLink || ""} onChange={(v) => setProp("secondaryLink", v)} />
+            <select
+              value={block.props.secondaryStyle || "outline"}
+              onChange={(e) => setProp("secondaryStyle", e.target.value)}
+              className="w-full h-8 px-2 rounded bg-[#18042B] border border-purple-500/30 text-xs text-white"
+            >
+              <option value="outline">Outline</option>
+              <option value="purple">Royal Purple</option>
+              <option value="gold">Gold Accent</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {block.type === "offer-strip" && (
+        <div className="space-y-3">
+          <InspectorInput label="Badge" value={block.props.badge || ""} onChange={(v) => setProp("badge", v)} />
+          <InspectorInput label="Message" value={block.props.message || ""} onChange={(v) => setProp("message", v)} />
+          <InspectorInput label="Coupon Code (1-click copy)" value={block.props.couponCode || ""} onChange={(v) => setProp("couponCode", v.toUpperCase())} />
+          <div className="grid grid-cols-2 gap-2">
+            <InspectorInput label="CTA Text" value={block.props.ctaText || ""} onChange={(v) => setProp("ctaText", v)} />
+            <InspectorInput label="CTA Link" value={block.props.ctaLink || ""} onChange={(v) => setProp("ctaLink", v)} />
+          </div>
+        </div>
+      )}
+
       {block.type === "rich-text" && (
         <div className="space-y-3">
           <InspectorInput label="Badge" value={block.props.badge || ""} onChange={(v) => setProp("badge", v)} />
@@ -2412,7 +3258,7 @@ function BlockInspectorForm({
               }
               className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
             >
-              + Add Q&A
+              + Add Q&amp;A
             </button>
           </div>
           {(block.props.items || []).map((item: any, idx: number) => (
