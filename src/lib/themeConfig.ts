@@ -159,11 +159,11 @@ export const DEFAULT_THEME_CONFIG: StorefrontThemeConfig = {
         bgGradient: "from-[#2A0845] via-[#3B0764] to-[#120220]",
         accentColor: "text-amber-300",
         ctaBg: "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-black",
-        prizeImg: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=500&q=80",
+        prizeImg: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1600&q=85",
         prizeLabel: "Smiling Happy Babies",
         productsCluster: [
           {
-            img: "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp",
+            img: "/test_feeding.webp",
             alt: "Feeding Combo",
             style: "w-14 sm:w-16 h-24 object-cover rounded-xl shadow-md border border-white/20",
           },
@@ -199,22 +199,22 @@ export const DEFAULT_THEME_CONFIG: StorefrontThemeConfig = {
         bgGradient: "from-[#1D0332] via-[#240046] to-[#120220]",
         accentColor: "text-amber-300",
         ctaBg: "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-black",
-        prizeImg: "https://arialkha.com/assets/images/product/thumbnail/2026/Jun/17818638013008.webp",
+        prizeImg: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=1600&q=85",
         prizeLabel: "Talking Intelligence Book",
         productsCluster: [
           {
-            img: "https://arialkha.com/assets/images/product/thumbnail/2025/Sep/17568024753854.webp",
+            img: "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=200&q=80",
             alt: "Talking Flashcards",
             style: "w-14 sm:w-16 h-24 object-cover rounded-xl shadow-md border border-white/30",
           },
           {
-            img: "https://arialkha.com/assets/images/product/thumbnail/2025/Mar/17422098513202.webp",
+            img: "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=200&q=80",
             alt: "LCD Tablet",
             style: "w-14 sm:w-16 h-28 object-cover rounded-xl shadow-lg border border-white/30 -translate-y-2",
           },
           {
-            img: "https://arialkha.com/assets/images/product/thumbnail/2026/Sep/17893707692434.webp",
-            alt: "Duck Slide Track",
+            img: "https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=200&q=80",
+            alt: "Wooden Sensory Toys",
             style: "w-14 sm:w-16 h-24 object-cover rounded-xl shadow-md border border-white/30",
           },
         ],
@@ -239,11 +239,11 @@ export const DEFAULT_THEME_CONFIG: StorefrontThemeConfig = {
         bgGradient: "from-[#2A0845] via-[#1D0332] to-[#120220]",
         accentColor: "text-amber-300",
         ctaBg: "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-black",
-        prizeImg: "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp",
+        prizeImg: "/test_feeding.webp",
         prizeLabel: "9-Pcs Feeding Combo Set",
         productsCluster: [
           {
-            img: "https://arialkha.com/assets/images/product/thumbnail/2026/Sep/17905020757668.webp",
+            img: "/test_feeding.webp",
             alt: "Feeding Combo",
             style: "w-14 sm:w-16 h-28 object-cover rounded-xl shadow-lg border border-amber-300/40 -translate-y-2",
           },
@@ -299,7 +299,7 @@ export const DEFAULT_THEME_CONFIG: StorefrontThemeConfig = {
       btnText: "টয়েজ কালেকশন",
       link: "/category/learning-toys",
       bgGradient: "from-purple-950 via-[#3B0764] to-[#1E0836]",
-      img: "https://arialkha.com/assets/images/product/thumbnail/2025/Sep/17568024753854.webp",
+      img: "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=400&q=80",
     },
     card2: {
       badge: "Pure Cotton Care",

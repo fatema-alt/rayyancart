@@ -16,9 +16,10 @@ export default async function HomePage({
   try {
     products = await prisma.product.findMany({
       where: {
-        status: { not: "ARCHIVED" },
+        status: "ACTIVE",
       },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      take: 120,
     });
   } catch (err) {
     console.error("Error fetching products:", err);
@@ -27,7 +28,7 @@ export default async function HomePage({
   const initialSearch = typeof searchParams?.search === "string" ? searchParams.search : "";
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#120220]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#FAF8F5] dark:bg-[#0D0A10]" />}>
       <ProductCatalogClient
         initialProducts={products}
         initialBootstrap={bootstrap}

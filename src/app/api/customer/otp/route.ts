@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createCustomerToken, hashOtpCode } from "@/lib/auth";
+import { createCustomerToken, hashOtpCode, normalizePhone, getLast10Digits } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { getPrivateIntegrationSecrets } from "@/lib/settingsStore";
-
-function normalizePhone(raw: string): string {
-  const digits = raw.replace(/[^0-9]/g, "");
-  if (digits.startsWith("880") && digits.length >= 13) return "0" + digits.slice(3);
-  if (digits.length === 10 && digits.startsWith("1")) return "0" + digits;
-  return raw.trim();
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,23 +10,24 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, phone, code, purpose = "LOGIN" } = body;
 
-    if (!phone || String(phone).trim().length < 8) {
+    const cleanPhone = normalizePhone(String(phone || ""));
+    const last10 = getLast10Digits(cleanPhone);
+
+    if (!last10) {
       return NextResponse.json(
         { success: false, message: "সঠিক মোবাইল নম্বর প্রদান করুন।" },
         { status: 400 }
       );
     }
 
-    const cleanPhone = normalizePhone(String(phone));
-    const digits = cleanPhone.replace(/[^0-9]/g, "");
-    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-
     // 1. SEND OTP
     if (action === "send") {
-      const rl = checkRateLimit(`otp_send:${ip}:${last10}`, 5, 10 * 60 * 1000);
-      if (!rl.allowed) {
+      const rlIp = checkRateLimit(`otp_send_ip:${ip}`, 10, 15 * 60 * 1000);
+      const rlPhone = checkRateLimit(`otp_send_phone:${last10}`, 5, 10 * 60 * 1000);
+      if (!rlIp.allowed || !rlPhone.allowed) {
+        const retrySec = Math.max(rlIp.retryAfterSec, rlPhone.retryAfterSec);
         return NextResponse.json(
-          { success: false, message: `অনুগ্রহ করে ${rl.retryAfterSec} সেকেন্ড পর আবার চেষ্টা করুন।` },
+          { success: false, message: `অনুগ্রহ করে ${retrySec} সেকেন্ড পর আবার চেষ্টা করুন।` },
           { status: 429 }
         );
       }
@@ -74,7 +68,7 @@ export async function POST(req: NextRequest) {
         console.error("[OTP SMS Error]", smsErr);
       }
 
-      const allowDevPreview = !smsSent && (process.env.NODE_ENV !== "production" || process.env.OTP_DEV_MODE === "true");
+      const allowDevPreview = !smsSent && process.env.NODE_ENV !== "production";
 
       return NextResponse.json({
         success: true,
@@ -138,12 +132,12 @@ export async function POST(req: NextRequest) {
 
       // Find or create customer safely after verification
       let customer = await prisma.customer.findFirst({
-        where: { phone: { contains: last10 } },
+        where: { phone: { endsWith: last10 } },
       });
 
       if (!customer) {
         const pastOrder = await prisma.order.findFirst({
-          where: { customerPhone: { contains: last10 } },
+          where: { customerPhone: { endsWith: last10 } },
           orderBy: { createdAt: "desc" },
         });
         customer = await prisma.customer.create({

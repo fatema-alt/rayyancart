@@ -100,32 +100,37 @@ export default function RayyanLogo({
       ) : (
         <>
           <div
-            className={`${iconBoxSize} flex items-center justify-center transition transform group-hover:scale-105 duration-200 shadow-md ${
+            className={`${iconBoxSize} flex items-center justify-center transition-colors duration-150 ${
               isDark
-                ? "bg-gradient-to-br from-[#3B0764] to-[#18022E] border border-amber-400/40 text-white shadow-purple-950/40"
-                : "bg-[#240046] border border-[#240046] text-white shadow-purple-950/20"
+                ? "bg-white/10 border border-white/15 text-stone-100"
+                : "bg-stone-900 border border-stone-900 text-stone-50"
             }`}
           >
-            <RayyanCartIcon className={iconSvgSize} />
+            <RayyanCartIcon
+              className={iconSvgSize}
+              sparkleColor={isDark ? "#E5A93C" : "#D97706"}
+              wheelColor={isDark ? "#E5A93C" : "#F5F2EC"}
+              wheelBorder={isDark ? "#E5A93C" : "#D97706"}
+            />
           </div>
 
           <div className="text-left leading-none">
             <div
-              className={`${textTitleSize} font-black tracking-tight flex items-center leading-none ${
-                isDark ? "text-white" : "text-slate-900"
+              className={`${textTitleSize} font-semibold tracking-tight flex items-center leading-none ${
+                isDark ? "text-stone-100" : "text-stone-900"
               }`}
             >
               <span className="tracking-tight">{brandName}</span>
               {nameHighlight && (
-                <span className="ml-1 font-black bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 bg-clip-text text-transparent">
+                <span className={`ml-1 font-semibold ${isDark ? "text-[#E5A93C]" : "text-amber-700"}`}>
                   {nameHighlight}
                 </span>
               )}
             </div>
             {showTagline && currentTagline && (
               <div
-                className={`${taglineSize} font-extrabold tracking-[0.22em] uppercase mt-1 ${
-                  isDark ? "text-amber-300/80" : "text-slate-400"
+                className={`${taglineSize} font-medium tracking-normal mt-1 ${
+                  isDark ? "text-stone-400" : "text-stone-500"
                 }`}
               >
                 {currentTagline}

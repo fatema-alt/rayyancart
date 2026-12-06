@@ -10,6 +10,7 @@ import { trackViewItem } from "@/lib/gtm";
 import { useStoreConfig } from "@/context/StoreConfigContext";
 import type { PublicStorefrontBootstrap } from "@/lib/settingsStore";
 import { DEFAULT_THEME_CONFIG } from "@/lib/themeConfig";
+import StoreImage from "@/components/StoreImage";
 import {
   ShoppingBag,
   ShoppingCart,
@@ -50,10 +51,10 @@ export default function ProductDetailClient({
     if (Array.isArray(parsed)) images = parsed.filter(Boolean);
     else if (typeof parsed === "string") images = [parsed];
   } catch {
-    images = [product.images || "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp"];
+    images = [product.images || "/placeholder-product.svg"];
   }
   if (!images || images.length === 0) {
-    images = ["https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp"];
+    images = ["/placeholder-product.svg"];
   }
 
   const [activeImage, setActiveImage] = useState(images[0]);
@@ -153,7 +154,7 @@ export default function ProductDetailClient({
     e.stopPropagation();
     if ((Number(p.stock) || 0) <= 0) return;
 
-    let image = "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+    let image = "/placeholder-product.svg";
     try {
       const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
       if (Array.isArray(parsed) && parsed.length > 0) image = parsed[0];
@@ -278,10 +279,13 @@ export default function ProductDetailClient({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
         <div className="lg:col-span-7 space-y-3 sm:space-y-4">
           <div className="relative aspect-[4/5] bg-purple-50 dark:bg-[#1A032F] rounded-2xl overflow-hidden border border-purple-200 dark:border-purple-500/30 shadow-xs dark:shadow-md">
-            <img
+            <StoreImage
               src={activeImage}
               alt={product.name}
-              className="w-full h-full object-cover transition-all duration-300"
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 58vw"
+              className="object-cover transition-all duration-300"
             />
             <span className="absolute top-3 left-3 sm:top-4 sm:left-4 bg-[#240046]/90 text-amber-300 border border-purple-500/40 text-[10px] font-black uppercase px-2.5 py-1 rounded tracking-wider backdrop-blur-xs">
               {product.category}
@@ -301,7 +305,7 @@ export default function ProductDetailClient({
                     activeImage === img ? "border-amber-400 scale-102 shadow-lg shadow-amber-400/20" : "border-purple-200 dark:border-purple-500/30 opacity-70 hover:opacity-100"
                   }`}
                 >
-                  <img src={img} alt={`Thumb ${idx}`} className="w-full h-full object-cover" />
+                  <StoreImage src={img} alt={`Thumb ${idx + 1}`} width={80} height={96} sizes="80px" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -672,7 +676,7 @@ export default function ProductDetailClient({
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
             {relatedProducts.map((p) => {
-              let img = "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+              let img = "/placeholder-product.svg";
               try {
                 const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
                 if (Array.isArray(parsed) && parsed[0]) img = parsed[0];
@@ -686,7 +690,13 @@ export default function ProductDetailClient({
                   className="group bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200 dark:border-purple-500/30 overflow-hidden hover:border-amber-400 shadow-xs hover:shadow-lg transition flex flex-col justify-between"
                 >
                   <div className="aspect-square bg-purple-50 dark:bg-[#150226] overflow-hidden relative">
-                    <img src={img} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                    <StoreImage
+                      src={img}
+                      alt={p.name}
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                      className="object-cover group-hover:scale-105 transition duration-500"
+                    />
                     <span className="absolute top-2 right-2 bg-[#120220]/90 text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded shadow-sm border border-purple-500/40 backdrop-blur-xs">
                       {isBD ? `অগ্রিম: ${formatAdvance(advanceDhaka)}` : `Advance: ${formatAdvance(advanceDhaka)}`}
                     </span>

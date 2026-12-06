@@ -78,6 +78,9 @@ model Product {
   variants       ProductVariant[]
   reviews        Review[]
   wishlistItems  WishlistItem[]
+
+  @@index([status, category, isFeatured])
+  @@index([status, createdAt])
 }
 
 model ProductVariant {
@@ -112,6 +115,8 @@ model Review {
   status             String   @default("APPROVED") // PENDING, APPROVED, REJECTED
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+
+  @@index([productId, status])
 }
 
 model Order {
@@ -148,6 +153,10 @@ model Order {
   updatedAt            DateTime             @updatedAt
   items                OrderItem[]
   transactions         PaymentTransaction[]
+
+  @@index([customerPhone])
+  @@index([orderStatus, createdAt])
+  @@index([customerId])
 }
 
 model OrderItem {
@@ -327,6 +336,8 @@ model AbandonedCart {
   notes            String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+
+  @@index([customerPhone, step, updatedAt])
 }
 
 model MediaAsset {

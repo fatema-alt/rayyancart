@@ -57,20 +57,20 @@ export function addToCart(item: Omit<CartItem, "quantity">, qty = 1) {
   openCartDrawer();
 }
 
-export function removeFromCart(id: string, size?: string) {
+export function removeFromCart(id: string, size?: string, color?: string) {
   const current = getCart();
-  const updated = current.filter((i) => !(i.id === id && i.size === size));
+  const updated = current.filter((i) => !(i.id === id && i.size === size && i.color === color));
   saveCart(updated);
 }
 
-export function updateQty(id: string, qty: number, size?: string) {
+export function updateQty(id: string, qty: number, size?: string, color?: string) {
   const current = getCart();
   if (qty <= 0) {
-    removeFromCart(id, size);
+    removeFromCart(id, size, color);
     return;
   }
   const updated = current.map((i) =>
-    i.id === id && i.size === size ? { ...i, quantity: qty } : i
+    i.id === id && i.size === size && i.color === color ? { ...i, quantity: qty } : i
   );
   saveCart(updated);
 }

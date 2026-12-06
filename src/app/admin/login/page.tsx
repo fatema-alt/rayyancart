@@ -127,7 +127,7 @@ export default function AdminLoginPage() {
 
           <div className="pt-4 border-t border-slate-700 text-center">
             <p className="text-[11px] text-slate-500">
-              Default access: <code className="text-slate-400 font-mono">admin</code> / <code className="text-slate-400 font-mono">rayyan2026</code>
+              Protected by HMAC-signed session authentication. Contact your Super Administrator for access.
             </p>
           </div>
         </div>

@@ -1,8 +1,17 @@
+import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { siteConfig } from "@/config/siteConfig";
 import { DEFAULT_CATEGORIES, parseCategories, StoreCategory } from "@/lib/categoriesStore";
 import { DEFAULT_THEME_CONFIG, parseThemeConfig, StorefrontThemeConfig } from "@/lib/themeConfig";
 import { COUNTRY_LIST, CountryConfig } from "@/lib/currencyStore";
+
+export const STOREFRONT_CACHE_TAG = "storefront-config";
+
+export function revalidateStorefrontCache() {
+  try {
+    revalidateTag(STOREFRONT_CACHE_TAG);
+  } catch {}
+}
 
 /**
  * Keys that are safe to expose to unauthenticated public storefront clients.
@@ -216,14 +225,8 @@ export async function getPrivateIntegrationSecrets(): Promise<Record<string, str
   }
 }
 
-export async function getPublicStorefrontBootstrap(): Promise<PublicStorefrontBootstrap> {
-  let settingsMap: Record<string, string> = {};
-  let dbCategories: any[] = [];
-  let dbCurrencies: any[] = [];
-  let dbZones: any[] = [];
-  let dbNav: any[] = [];
-
-  try {
+const getCachedBootstrapRows = unstable_cache(
+  async () => {
     const [settingsRows, catRows, currRows, zoneRows, navRows] = await Promise.all([
       prisma.siteSetting.findMany({
         where: { key: { in: Array.from(PUBLIC_SETTING_KEYS) } },
@@ -245,6 +248,22 @@ export async function getPublicStorefrontBootstrap(): Promise<PublicStorefrontBo
         orderBy: [{ sortOrder: "asc" }],
       }),
     ]);
+
+    return { settingsRows, catRows, currRows, zoneRows, navRows };
+  },
+  ["public-storefront-bootstrap-v1"],
+  { revalidate: 60, tags: [STOREFRONT_CACHE_TAG] }
+);
+
+export async function getPublicStorefrontBootstrap(): Promise<PublicStorefrontBootstrap> {
+  let settingsMap: Record<string, string> = {};
+  let dbCategories: any[] = [];
+  let dbCurrencies: any[] = [];
+  let dbZones: any[] = [];
+  let dbNav: any[] = [];
+
+  try {
+    const { settingsRows, catRows, currRows, zoneRows, navRows } = await getCachedBootstrapRows();
 
     settingsRows.forEach((r) => {
       settingsMap[r.key] = r.value;

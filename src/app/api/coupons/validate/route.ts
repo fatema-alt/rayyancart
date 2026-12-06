@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const rl = checkRateLimit(`coupon_check:${ip}`, 20, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ valid: false, message: "অনুগ্রহ করে কিছুক্ষণ পর চেষ্টা করুন।" }, { status: 429 });
+    }
+
     const { code, subtotal } = await req.json();
     const cleanCode = String(code || "").trim().toUpperCase();
     const orderSubtotal = Math.max(0, Number(subtotal) || 0);
@@ -53,6 +60,7 @@ export async function POST(req: NextRequest) {
       message: `কুপন ${coupon.code} সফলভাবে প্রয়োগ হয়েছে (৳${discountAmount} ছাড়)!`,
     });
   } catch (err: any) {
-    return NextResponse.json({ valid: false, message: err.message }, { status: 500 });
+    console.error("Coupon validate error:", err);
+    return NextResponse.json({ valid: false, message: "কুপন যাচাই করতে সমস্যা হয়েছে।" }, { status: 500 });
   }
 }

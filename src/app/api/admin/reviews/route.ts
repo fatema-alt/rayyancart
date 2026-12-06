@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
 
 export async function GET(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const reviews = await prisma.review.findMany({
     include: { product: { select: { name: true, slug: true } } },
@@ -15,8 +15,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const { id, status } = await req.json();
   if (!id || !["APPROVED", "PENDING", "REJECTED"].includes(status)) {
@@ -46,8 +46,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Review ID required" }, { status: 400 });

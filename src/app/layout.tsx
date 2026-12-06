@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Plus_Jakarta_Sans, Roboto, Newsreader } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -8,6 +9,28 @@ import Script from "next/script";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { StoreConfigProvider } from "@/context/StoreConfigContext";
 import { getPublicStorefrontBootstrap } from "@/lib/settingsStore";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700", "800"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const roboto = Roboto({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "700", "900"],
+  variable: "--font-roboto",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-display",
+  display: "swap",
+  adjustFontFallback: false,
+});
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const keywords = s["seo_global_keywords"] || undefined;
   const ogImage =
     s["seo_global_og_image"] ||
-    "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+    "/rayyancart-logo.svg";
   const verification: Record<string, string> = {};
   if (s["seo_google_verification"]) verification.google = s["seo_google_verification"];
   if (s["seo_bing_verification"]) verification.other = s["seo_bing_verification"];
@@ -62,14 +85,18 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const bootstrap = await getPublicStorefrontBootstrap();
-  const { gtmId, metaPixelId, ga4Id } = bootstrap.integrations;
+  const safeId = (val: string | undefined, pattern: RegExp) =>
+    val && pattern.test(val.trim()) ? val.trim() : "";
+  const gtmId = safeId(bootstrap.integrations.gtmId, /^GTM-[A-Z0-9]+$/i);
+  const metaPixelId = safeId(bootstrap.integrations.metaPixelId, /^\d{5,25}$/);
+  const ga4Id = safeId(bootstrap.integrations.ga4Id, /^G-[A-Z0-9]+$/i);
   const primaryColor = bootstrap.themeConfig.global.primaryColor || "#240046";
   const accentColor = bootstrap.themeConfig.global.accentColor || "#F59E0B";
 
   return (
     <html
       lang="en"
-      className="dark scroll-smooth"
+      className={`dark scroll-smooth ${plusJakartaSans.variable} ${roboto.variable} ${newsreader.variable}`}
       suppressHydrationWarning
       style={
         {
@@ -143,7 +170,7 @@ export default async function RootLayout({
           </>
         )}
       </head>
-      <body className="min-h-screen flex flex-col justify-between antialiased selection:bg-purple-700 selection:text-amber-200 bg-[#FAF7FD] text-slate-900 dark:bg-[#120220] dark:text-slate-100 pb-16 md:pb-0 transition-colors duration-300">
+      <body className="min-h-screen flex flex-col justify-between antialiased selection:bg-amber-200/30 selection:text-stone-900 dark:selection:bg-amber-400/20 dark:selection:text-amber-200 bg-[#FAF8F5] text-stone-900 dark:bg-[#0D0A10] dark:text-stone-100 pb-16 md:pb-0 transition-colors duration-200">
         <ThemeProvider>
           <StoreConfigProvider initialConfig={bootstrap}>
             {gtmId && (

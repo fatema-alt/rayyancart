@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
+import { logAdminAction } from "@/lib/audit";
 
 // GET all products for admin
 export async function GET(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const products = await prisma.product.findMany({
       orderBy: { createdAt: "desc" },
@@ -17,18 +15,16 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, products });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin products GET error:", error);
+    return NextResponse.json({ error: "Failed to load products" }, { status: 500 });
   }
 }
 
 // CREATE new product with full fields
 export async function POST(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const body = await req.json();
     const {
@@ -47,10 +43,22 @@ export async function POST(req: NextRequest) {
       metaTitle,
       metaDesc,
       videoUrl,
+      status,
+      sku,
+      tags,
+      sizeGuide,
+      weightGrams,
+      nameBn,
+      descriptionBn,
     } = body;
 
-    if (!name || price === undefined) {
-      return NextResponse.json({ error: "Product name and price are required" }, { status: 400 });
+    const numPrice = Number(price);
+    const numStock = stock !== undefined ? Number(stock) : 50;
+    if (!name || !Number.isFinite(numPrice) || numPrice < 0) {
+      return NextResponse.json({ error: "Valid product name and non-negative price are required" }, { status: 400 });
+    }
+    if (!Number.isFinite(numStock) || numStock < 0) {
+      return NextResponse.json({ error: "Stock must be a non-negative integer" }, { status: 400 });
     }
 
     const baseSlug = (slug || name)
@@ -67,19 +75,27 @@ export async function POST(req: NextRequest) {
       finalSlug = `${finalSlug}-${Date.now().toString().slice(-4)}`;
     }
 
+    const allowedStatuses = new Set(["ACTIVE", "DRAFT", "ARCHIVED"]);
     const product = await prisma.product.create({
       data: {
         name,
+        nameBn: nameBn || null,
         slug: finalSlug,
-        price: Number(price),
+        sku: sku || null,
+        price: numPrice,
         compareAtPrice: compareAtPrice ? Number(compareAtPrice) : null,
         category: category || "baby",
         subCategory: subCategory || null,
-        stock: stock !== undefined ? Number(stock) : 50,
+        stock: Math.floor(numStock),
         images: typeof images === "string" ? images : JSON.stringify(images || []),
         description: description || "",
+        descriptionBn: descriptionBn || null,
         sizes: sizes || "",
         colors: colors || "",
+        tags: tags || null,
+        sizeGuide: sizeGuide || null,
+        weightGrams: weightGrams ? Number(weightGrams) : 300,
+        status: status && allowedStatuses.has(status) ? status : "ACTIVE",
         isFeatured: isFeatured !== undefined ? Boolean(isFeatured) : true,
         metaTitle: metaTitle || null,
         metaDesc: metaDesc || null,
@@ -87,20 +103,26 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    await logAdminAction({
+      adminUsername: auth.admin.username,
+      action: "CREATE_PRODUCT",
+      entityType: "Product",
+      entityId: product.id,
+      details: { slug: product.slug, price: product.price },
+    });
+
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin product create error:", error);
+    return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
   }
 }
 
 // UPDATE existing product
 export async function PUT(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const body = await req.json();
     const {
@@ -120,6 +142,13 @@ export async function PUT(req: NextRequest) {
       metaTitle,
       metaDesc,
       videoUrl,
+      status,
+      sku,
+      tags,
+      sizeGuide,
+      weightGrams,
+      nameBn,
+      descriptionBn,
     } = body;
 
     if (!id) {
@@ -129,11 +158,19 @@ export async function PUT(req: NextRequest) {
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
     if (slug !== undefined) updateData.slug = slug;
-    if (price !== undefined) updateData.price = Number(price);
+    if (price !== undefined) {
+      const p = Number(price);
+      if (!Number.isFinite(p) || p < 0) return NextResponse.json({ error: "Invalid price" }, { status: 400 });
+      updateData.price = p;
+    }
     if (compareAtPrice !== undefined) updateData.compareAtPrice = compareAtPrice ? Number(compareAtPrice) : null;
     if (category !== undefined) updateData.category = category;
     if (subCategory !== undefined) updateData.subCategory = subCategory || null;
-    if (stock !== undefined) updateData.stock = Number(stock);
+    if (stock !== undefined) {
+      const s = Number(stock);
+      if (!Number.isFinite(s) || s < 0) return NextResponse.json({ error: "Invalid stock" }, { status: 400 });
+      updateData.stock = Math.floor(s);
+    }
     if (images !== undefined) updateData.images = typeof images === "string" ? images : JSON.stringify(images);
     if (description !== undefined) updateData.description = description;
     if (sizes !== undefined) updateData.sizes = sizes;
@@ -142,26 +179,41 @@ export async function PUT(req: NextRequest) {
     if (metaTitle !== undefined) updateData.metaTitle = metaTitle || null;
     if (metaDesc !== undefined) updateData.metaDesc = metaDesc || null;
     if (videoUrl !== undefined) updateData.videoUrl = videoUrl || null;
+    if (sku !== undefined) updateData.sku = sku || null;
+    if (tags !== undefined) updateData.tags = tags || null;
+    if (sizeGuide !== undefined) updateData.sizeGuide = sizeGuide || null;
+    if (nameBn !== undefined) updateData.nameBn = nameBn || null;
+    if (descriptionBn !== undefined) updateData.descriptionBn = descriptionBn || null;
+    if (weightGrams !== undefined) updateData.weightGrams = Number(weightGrams) || 300;
+    if (status !== undefined && ["ACTIVE", "DRAFT", "ARCHIVED"].includes(status)) {
+      updateData.status = status;
+    }
 
     const product = await prisma.product.update({
       where: { id },
       data: updateData,
     });
 
+    await logAdminAction({
+      adminUsername: auth.admin.username,
+      action: "UPDATE_PRODUCT",
+      entityType: "Product",
+      entityId: product.id,
+      details: { updatedFields: Object.keys(updateData) },
+    });
+
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin product update error:", error);
+    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
   }
 }
 
 // DELETE product(s) - Supports single ID (?id=...), comma-separated (?ids=...), and JSON body ({ ids: [...] })
 export async function DELETE(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -191,12 +243,20 @@ export async function DELETE(req: NextRequest) {
       },
     });
 
+    await logAdminAction({
+      adminUsername: auth.admin.username,
+      action: "DELETE_PRODUCTS",
+      entityType: "Product",
+      details: { ids: idsToDelete, deletedCount: result.count },
+    });
+
     return NextResponse.json({
       success: true,
       deletedCount: result.count,
       message: `${result.count} product(s) deleted successfully`,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin product delete error:", error);
+    return NextResponse.json({ error: "Failed to delete product(s)" }, { status: 500 });
   }
 }

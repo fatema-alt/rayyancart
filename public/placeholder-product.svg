@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="600" height="750" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#240046" />
+      <stop offset="100%" stop-color="#120220" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#bg)" />
+  <rect x="36" y="36" width="528" height="678" rx="28" stroke="#7E22CE" stroke-opacity="0.35" stroke-width="2" />
+  <circle cx="300" cy="320" r="84" fill="#3B0764" stroke="url(#gold)" stroke-width="3" />
+  <path d="M258 298h14l14 48h46l12-34h-54" stroke="url(#gold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="288" cy="364" r="6" fill="url(#gold)" />
+  <circle cx="330" cy="364" r="6" fill="url(#gold)" />
+  <text x="300" y="458" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="800" fill="#FDE68A" letter-spacing="3">RAYYANCART</text>
+  <text x="300" y="492" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#D8B4FE">Verified Quality Product</text>
+</svg>

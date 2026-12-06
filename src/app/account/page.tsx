@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import RayyanLogo from "@/components/RayyanLogo";
+import StoreImage from "@/components/StoreImage";
 import { useCurrency } from "@/lib/currencyStore";
 import { useTranslation } from "@/lib/i18n";
 
@@ -449,7 +450,7 @@ export default function CustomerAccountPage() {
                       {order.items?.map((item: any) => (
                         <div key={item.id} className="flex items-center gap-3 text-xs">
                           {item.productImage && (
-                            <img src={item.productImage} alt={item.productName} className="w-12 h-14 object-cover rounded-lg border border-purple-500/30" />
+                            <StoreImage src={item.productImage} alt={item.productName} width={48} height={56} sizes="48px" className="w-12 h-14 object-cover rounded-lg border border-purple-500/30 shrink-0" />
                           )}
                           <div className="flex-1 min-w-0">
                             <h4 className="font-bold text-white truncate">{item.productName}</h4>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth";
+import { verifyCustomerToken, getLast10Digits } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function GET(
@@ -15,7 +15,8 @@ export async function GET(
     });
     return NextResponse.json({ success: true, reviews });
   } catch (err: any) {
-    return NextResponse.json({ success: false, reviews: [], error: err.message }, { status: 500 });
+    console.error("Reviews GET error:", err);
+    return NextResponse.json({ success: false, reviews: [] }, { status: 500 });
   }
 }
 
@@ -53,11 +54,12 @@ export async function POST(
     let isVerifiedPurchase = false;
 
     if (verifiedPhone) {
+      const last10 = getLast10Digits(verifiedPhone);
       const cust = await prisma.customer.findUnique({ where: { phone: verifiedPhone } });
       customerId = cust?.id || null;
       const priorOrder = await prisma.order.findFirst({
         where: {
-          customerPhone: verifiedPhone,
+          ...(last10 ? { customerPhone: { endsWith: last10 } } : { customerPhone: verifiedPhone }),
           items: { some: { productId: product.id } },
         },
       });
@@ -98,6 +100,7 @@ export async function POST(
       reviewCount: agg._count._all,
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    console.error("Review POST error:", err);
+    return NextResponse.json({ success: false, message: "Failed to submit review" }, { status: 500 });
   }
 }

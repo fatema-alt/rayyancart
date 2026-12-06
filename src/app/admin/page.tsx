@@ -11,8 +11,16 @@ export default async function AdminPage() {
   const cookieStore = cookies();
   const authCookie = cookieStore.get("rayyan_admin_auth");
 
-  const admin = await verifyAdminToken(authCookie?.value);
-  if (!admin) {
+  const adminToken = await verifyAdminToken(authCookie?.value);
+  if (!adminToken) {
+    redirect("/admin/login");
+  }
+
+  const dbAdmin = await prisma.adminUser.findUnique({
+    where: { username: adminToken.username },
+    select: { isActive: true },
+  });
+  if (!dbAdmin || !dbAdmin.isActive) {
     redirect("/admin/login");
   }
 

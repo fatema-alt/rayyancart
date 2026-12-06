@@ -8,6 +8,7 @@ node_modules/
 out/
 build/
 dist/
+.test-dist/
 
 # Environment, secrets & database dumps
 .env

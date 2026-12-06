@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
 import { dispatchToSteadfast } from "@/lib/courier";
 import { logAdminAction } from "@/lib/audit";
 
@@ -8,10 +8,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+  if (auth.errorResponse) return auth.errorResponse;
+  const admin = auth.admin;
 
   try {
     const order = await prisma.order.findUnique({ where: { id: params.id } });

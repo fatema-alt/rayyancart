@@ -10,8 +10,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Roboto", "sans-serif"],
-        serif: ["Roboto", "sans-serif"],
+        sans: ["var(--font-jakarta)", "var(--font-roboto)", "sans-serif"],
+        serif: ["var(--font-roboto)", "sans-serif"],
       },
       colors: {
         brand: {

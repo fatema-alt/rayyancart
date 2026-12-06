@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
+import { revalidateStorefrontCache } from "@/lib/settingsStore";
 
 export async function GET(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const [pages, navItems] = await Promise.all([
     prisma.cmsPage.findMany({ orderBy: { slug: "asc" } }),
@@ -15,8 +16,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const body = await req.json();
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
             openInNewTab: Boolean(body.openInNewTab),
           },
         });
+        revalidateStorefrontCache();
         return NextResponse.json({ success: true, navItem: nav });
       }
       const nav = await prisma.navigationItem.create({
@@ -48,6 +50,7 @@ export async function POST(req: NextRequest) {
           openInNewTab: Boolean(body.openInNewTab),
         },
       });
+      revalidateStorefrontCache();
       return NextResponse.json({ success: true, navItem: nav });
     }
 
@@ -90,15 +93,17 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateStorefrontCache();
     return NextResponse.json({ success: true, page });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error("Admin CMS POST error:", err);
+    return NextResponse.json({ error: "Failed to save CMS content" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -107,6 +112,7 @@ export async function DELETE(req: NextRequest) {
 
   if (kind === "navigation") {
     await prisma.navigationItem.delete({ where: { id } });
+    revalidateStorefrontCache();
   } else {
     await prisma.cmsPage.delete({ where: { id } });
   }

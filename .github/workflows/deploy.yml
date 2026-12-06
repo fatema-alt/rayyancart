@@ -11,8 +11,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: Typecheck & Production Build Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client, Typecheck & Run Tests
+        run: |
+          npx prisma generate
+          npx tsc --noEmit
+          npm test
+
+      - name: Verify Next.js Production Build
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
   deploy:
     name: Build & Redeploy on Hostinger VPS
+    needs: ci
     runs-on: ubuntu-latest
 
     steps:

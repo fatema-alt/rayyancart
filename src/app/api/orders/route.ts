@@ -3,9 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { sendMetaCAPIEvent } from "@/lib/capi";
 import { COUNTRIES } from "@/lib/currencyStore";
 import { checkRateLimit } from "@/lib/rateLimit";
-import { generateRandomToken } from "@/lib/auth";
+import { generateRandomToken, normalizePhone, getLast10Digits } from "@/lib/auth";
 import { initiatePaymentGateway } from "@/lib/payments";
 import { getPublicStorefrontBootstrap } from "@/lib/settingsStore";
+import { cancelFailedPaymentOrder } from "@/lib/orderLifecycle";
+
+const ALLOWED_PAYMENT_MODES = new Set(["PARTIAL_ADVANCE", "FULL_PAYMENT", "STRIPE", "BKASH"]);
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,10 +42,24 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanName = String(customerName).trim().slice(0, 100);
-    const cleanPhone = String(customerPhone).trim().slice(0, 30);
+    const cleanPhone = normalizePhone(String(customerPhone)).slice(0, 30);
+    const last10 = getLast10Digits(cleanPhone);
+    if (!last10) {
+      return NextResponse.json(
+        { message: "অনুগ্রহ করে সঠিক মোবাইল নম্বর প্রদান করুন।" },
+        { status: 400 }
+      );
+    }
     const cleanEmail = customerEmail ? String(customerEmail).trim().toLowerCase().slice(0, 120) : null;
     const cleanAddress = String(address).trim().slice(0, 500);
     const cleanCouponCode = couponCode ? String(couponCode).trim().toUpperCase() : null;
+    const mode = String(paymentMode || "PARTIAL_ADVANCE");
+    if (!ALLOWED_PAYMENT_MODES.has(mode)) {
+      return NextResponse.json(
+        { message: "অকার্যকর পেমেন্ট পদ্ধতি নির্বাচিত হয়েছে।" },
+        { status: 400 }
+      );
+    }
 
     // 1. Load live products & variants from DB (NO client price fallback)
     const productIds = Array.from(new Set(items.map((i: any) => String(i.id)).filter(Boolean)));
@@ -104,11 +121,11 @@ export async function POST(req: NextRequest) {
 
       serverSubtotal += verifiedPrice * safeQty;
 
-      let primaryImage = String(i.image || "");
+      let primaryImage = matchedVariant?.image || "";
       if (!primaryImage) {
         try {
           const imgs = JSON.parse(dbProd.images);
-          if (Array.isArray(imgs) && imgs[0]) primaryImage = imgs[0];
+          if (Array.isArray(imgs) && imgs[0]) primaryImage = String(imgs[0]);
         } catch {}
       }
 
@@ -155,7 +172,6 @@ export async function POST(req: NextRequest) {
     // 3. Atomic Coupon + Stock + Order Transaction
     const publicToken = generateRandomToken(20);
     const fullPayDiscountPct = bootstrap.pricing.fullPaymentDiscountPct;
-    const mode = String(paymentMode || "PARTIAL_ADVANCE");
     const isFullPayment = mode === "FULL_PAYMENT" || mode === "STRIPE";
 
     const createdOrder = await prisma.$transaction(async (tx) => {
@@ -202,10 +218,13 @@ export async function POST(req: NextRequest) {
           throw new Error(`OUT_OF_STOCK:${item.productName}`);
         }
         if (item.variantId) {
-          await tx.productVariant.updateMany({
+          const decVariant = await tx.productVariant.updateMany({
             where: { id: item.variantId, stock: { gte: item.quantity } },
             data: { stock: { decrement: item.quantity } },
           });
+          if (decVariant.count === 0) {
+            throw new Error(`OUT_OF_STOCK:${item.productName}`);
+          }
         }
       }
 
@@ -223,19 +242,18 @@ export async function POST(req: NextRequest) {
 
       // Generate collision-safe orderNumber
       let orderNumber = `RC-${Math.floor(100000 + Math.random() * 900000)}`;
-      const exists = await tx.order.findUnique({ where: { orderNumber } });
-      if (exists) {
-        orderNumber = `RC-${Date.now().toString().slice(-6)}`;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const exists = await tx.order.findUnique({ where: { orderNumber } });
+        if (!exists) break;
+        orderNumber = `RC-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
       }
 
       const isOnlineGateway = mode === "STRIPE" || mode === "BKASH";
 
       // Sync customer inside transaction if found
-      const digits = cleanPhone.replace(/[^0-9]/g, "");
-      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-      let customerRecord = last10
-        ? await tx.customer.findFirst({ where: { phone: { contains: last10 } } })
-        : null;
+      let customerRecord = await tx.customer.findFirst({
+        where: { phone: { endsWith: last10 } },
+      });
 
       if (customerRecord) {
         customerRecord = await tx.customer.update({
@@ -295,7 +313,7 @@ export async function POST(req: NextRequest) {
           totalAmount: serverGrandTotal,
           currencyCode: activeCurrency.currency,
           exchangeRate: activeCurrency.rateAgainstBdt,
-          courierName: body.courierName || zoneCourier,
+          courierName: zoneCourier,
           orderStatus: isOnlineGateway ? "PENDING_PAYMENT" : "CONFIRMED",
           items: {
             create: validatedItems,
@@ -309,42 +327,59 @@ export async function POST(req: NextRequest) {
 
     // Initiate real payment gateway redirect if configured (Stripe / bKash)
     const origin = req.nextUrl.origin || bootstrap.brand.domain;
+    const isOnlineGateway = mode === "STRIPE" || mode === "BKASH";
     const gatewayResult = await initiatePaymentGateway({
       order: createdOrder,
       origin,
     });
 
-    // Server-side Meta Conversions API (CAPI)
-    const userAgent = req.headers.get("user-agent") || "";
-    sendMetaCAPIEvent({
-      eventName: "Purchase",
-      eventId: createdOrder.id,
-      userEmail: cleanEmail || undefined,
-      userPhone: cleanPhone,
-      sourceUrl: `${origin}/checkout`,
-      clientIpAddress: ip,
-      userAgent,
-      value: createdOrder.totalAmount,
-      currency: "BDT",
-    }).catch((err) => console.error("CAPI dispatch error:", err));
+    if (isOnlineGateway && (!gatewayResult.initiated || !gatewayResult.redirectUrl)) {
+      await cancelFailedPaymentOrder({
+        orderId: createdOrder.id,
+        gateway: mode as "STRIPE" | "BKASH",
+        rawResponse: { error: "GATEWAY_INITIATION_FAILED" },
+      });
+      return NextResponse.json(
+        {
+          message:
+            mode === "BKASH"
+              ? "বিকাশ পেমেন্ট গেটওয়ে বর্তমানে কনফিগার করা নেই বা অস্থায়ীভাবে অনুপলব্ধ। অনুগ্রহ করে অন্য পেমেন্ট পদ্ধতি নির্বাচন করুন।"
+              : "অনলাইন কার্ড পেমেন্ট গেটওয়ে বর্তমানে অনুপলব্ধ। অনুগ্রহ করে অন্য পেমেন্ট পদ্ধতি নির্বাচন করুন।",
+        },
+        { status: 502 }
+      );
+    }
+
+    // Server-side Meta Conversions API (CAPI) — only fire Purchase immediately for COD/offline-confirmed orders;
+    // online gateways fire Purchase inside markOrderPaid after verified payment callback/webhook.
+    if (!isOnlineGateway) {
+      const userAgent = req.headers.get("user-agent") || "";
+      sendMetaCAPIEvent({
+        eventName: "Purchase",
+        eventId: createdOrder.id,
+        userEmail: cleanEmail || undefined,
+        userPhone: cleanPhone,
+        sourceUrl: `${origin}/checkout`,
+        clientIpAddress: ip,
+        userAgent,
+        value: createdOrder.totalAmount,
+        currency: "BDT",
+      }).catch((err) => console.error("CAPI dispatch error:", err));
+    }
 
     // Mark abandoned cart lead as CONVERTED
-    const digits = cleanPhone.replace(/[^0-9]/g, "");
-    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-    if (last10) {
-      prisma.abandonedCart
-        .updateMany({
-          where: {
-            customerPhone: { contains: last10 },
-            step: { in: ["CHECKOUT_STARTED", "ABANDONED", "CONTACTED"] },
-          },
-          data: {
-            step: "CONVERTED",
-            recoveredOrderId: createdOrder.orderNumber,
-          },
-        })
-        .catch(() => {});
-    }
+    prisma.abandonedCart
+      .updateMany({
+        where: {
+          customerPhone: { endsWith: last10 },
+          step: { in: ["CHECKOUT_STARTED", "ABANDONED", "CONTACTED"] },
+        },
+        data: {
+          step: "CONVERTED",
+          recoveredOrderId: createdOrder.orderNumber,
+        },
+      })
+      .catch(() => {});
 
     return NextResponse.json({
       success: true,
@@ -370,7 +405,7 @@ export async function POST(req: NextRequest) {
     }
     console.error("Order creation error:", error);
     return NextResponse.json(
-      { message: "অর্ডার সেভ করতে সমস্যা হয়েছে।", error: error.message },
+      { message: "অর্ডার সেভ করতে সমস্যা হয়েছে।" },
       { status: 500 }
     );
   }

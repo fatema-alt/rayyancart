@@ -30,7 +30,7 @@ export const DEFAULT_CATEGORIES: StoreCategory[] = [
     id: "cat-feeding",
     name: "Feeding & Mother Care",
     slug: "feeding-nursing",
-    image: "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp",
+    image: "/test_feeding.webp",
   },
   {
     id: "cat-bath",

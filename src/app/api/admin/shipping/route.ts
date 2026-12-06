@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
+import { revalidateStorefrontCache } from "@/lib/settingsStore";
 
 export async function GET(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const [zones, currencies] = await Promise.all([
     prisma.shippingZone.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
@@ -15,8 +16,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const body = await req.json();
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
           isActive: body.isActive !== false,
         },
       });
+      revalidateStorefrontCache();
       return NextResponse.json({ success: true, currency: rate });
     }
 
@@ -80,19 +82,22 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateStorefrontCache();
     return NextResponse.json({ success: true, zone });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error("Admin shipping POST error:", err);
+    return NextResponse.json({ error: "Failed to save shipping config" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
   await prisma.shippingZone.delete({ where: { id } });
+  revalidateStorefrontCache();
   return NextResponse.json({ success: true });
 }

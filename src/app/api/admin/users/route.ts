@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, verifyAdminToken } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
 import { logAdminAction } from "@/lib/audit";
 
 // GET all admin users
 export async function GET(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const users = await prisma.adminUser.findMany({
       select: {
@@ -33,11 +31,9 @@ export async function GET(req: NextRequest) {
 // POST create new staff/admin (Only SUPER_ADMIN can create)
 export async function POST(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin || admin.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Only Super Administrators can create staff users." }, { status: 403 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN"]);
+    if (auth.errorResponse) return auth.errorResponse;
+    const admin = auth.admin;
 
     const body = await req.json();
     const { name, username, password, email, role } = body;
@@ -106,11 +102,9 @@ export async function POST(req: NextRequest) {
 // PATCH update password or role
 export async function PATCH(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin || admin.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Only Super Administrators can modify staff accounts." }, { status: 403 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN"]);
+    if (auth.errorResponse) return auth.errorResponse;
+    const admin = auth.admin;
 
     const body = await req.json();
     const { id, password, role, isActive, name } = body;
@@ -160,11 +154,9 @@ export async function PATCH(req: NextRequest) {
 // DELETE a staff user
 export async function DELETE(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin || admin.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Only Super Administrators can remove staff accounts." }, { status: 403 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN"]);
+    if (auth.errorResponse) return auth.errorResponse;
+    const admin = auth.admin;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

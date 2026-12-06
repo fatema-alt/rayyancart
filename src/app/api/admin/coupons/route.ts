@@ -1,25 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
 import { logAdminAction } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: "desc" } });
   return NextResponse.json({ success: true, coupons });
 }
 
 export async function POST(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
+  const admin = auth.admin;
 
   try {
     const body = await req.json();
     const code = String(body.code || "").trim().toUpperCase();
-    if (!code || body.discountValue === undefined) {
-      return NextResponse.json({ error: "Coupon code and discount value required" }, { status: 400 });
+    const discountType = body.discountType === "FIXED" ? "FIXED" : "PERCENTAGE";
+    const discountValue = Number(body.discountValue);
+    if (!code || !Number.isFinite(discountValue) || discountValue <= 0) {
+      return NextResponse.json({ error: "Valid coupon code and positive discount value required" }, { status: 400 });
+    }
+    if (discountType === "PERCENTAGE" && discountValue > 100) {
+      return NextResponse.json({ error: "Percentage discount cannot exceed 100%" }, { status: 400 });
     }
 
     const coupon = await prisma.coupon.create({
@@ -51,8 +57,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const admin = await verifyAdminToken(req.cookies.get("rayyan_admin_auth")?.value);
-  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Coupon ID required" }, { status: 400 });

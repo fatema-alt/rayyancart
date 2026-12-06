@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
-import { maskSettingsForAdmin, PRIVATE_SECRET_KEYS } from "@/lib/settingsStore";
+import { requireAdmin } from "@/lib/adminGuard";
+import { maskSettingsForAdmin, PRIVATE_SECRET_KEYS, revalidateStorefrontCache } from "@/lib/settingsStore";
 import { parseCategories } from "@/lib/categoriesStore";
 import { logAdminAction } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const settingsRows = await prisma.siteSetting.findMany();
     const settings: Record<string, string> = {};
@@ -20,17 +17,16 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json(maskSettingsForAdmin(settings));
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin settings GET error:", error);
+    return NextResponse.json({ error: "Failed to load settings" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN"]);
+    if (auth.errorResponse) return auth.errorResponse;
+    const admin = auth.admin;
 
     const settings = await req.json();
     const updatedKeys: string[] = [];
@@ -84,8 +80,11 @@ export async function POST(req: NextRequest) {
       details: { keys: updatedKeys.filter((k) => !PRIVATE_SECRET_KEYS.has(k)) },
     });
 
+    revalidateStorefrontCache();
+
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Admin settings POST error:", error);
+    return NextResponse.json({ error: "Failed to save settings" }, { status: 500 });
   }
 }

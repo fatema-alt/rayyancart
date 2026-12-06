@@ -6,6 +6,7 @@ import { addToCart } from "@/lib/cartStore";
 import { useCurrency } from "@/lib/currencyStore";
 import { useTranslation } from "@/lib/i18n";
 import { ShoppingBag, ShoppingCart, ArrowUpDown, ChevronRight, Check } from "lucide-react";
+import StoreImage from "@/components/StoreImage";
 
 export default function CategoryClient({
   slug,
@@ -115,7 +116,7 @@ export default function CategoryClient({
     e.preventDefault();
     e.stopPropagation();
 
-    let primaryImg = "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+    let primaryImg = "/placeholder-product.svg";
     try {
       const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
       if (Array.isArray(parsed) && parsed[0]) primaryImg = parsed[0];
@@ -147,10 +148,13 @@ export default function CategoryClient({
       {/* Category Hero Banner */}
       <div className={`relative bg-gradient-to-r ${categoryInfo.accentColor} text-white py-12 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden border-b border-purple-900/40`}>
         <div className="absolute inset-0 opacity-20 mix-blend-overlay">
-          <img
+          <StoreImage
             src={categoryInfo.bannerImage}
             alt={categoryInfo.name}
-            className="w-full h-full object-cover"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover"
           />
         </div>
 
@@ -247,7 +251,7 @@ export default function CategoryClient({
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
             {filteredProducts.map((p) => {
-              let primaryImg = "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+              let primaryImg = "/placeholder-product.svg";
               try {
                 const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
                 if (Array.isArray(parsed) && parsed[0]) primaryImg = parsed[0];
@@ -262,10 +266,12 @@ export default function CategoryClient({
                   className="group bg-white dark:bg-[#1A032F] rounded-2xl overflow-hidden border border-purple-200 dark:border-purple-900/60 hover:border-amber-400 dark:hover:border-purple-500/80 shadow-xs dark:shadow-md hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
                 >
                   <Link href={`/product/${p.slug}`} className="block relative aspect-square overflow-hidden bg-purple-50 dark:bg-[#150226]">
-                    <img
+                    <StoreImage
                       src={primaryImg}
                       alt={p.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
 
                     {/* Anti Fraud Advance Badge */}

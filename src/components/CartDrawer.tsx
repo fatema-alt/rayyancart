@@ -1,15 +1,26 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/lib/cartStore";
 import { useCurrency } from "@/lib/currencyStore";
 import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, ShoppingBag } from "lucide-react";
+import StoreImage from "@/components/StoreImage";
 
 export default function CartDrawer() {
   const pathname = usePathname();
   const { items, totalAmount, totalCount, isOpen, updateQty, removeFromCart, closeCartDrawer } = useCart();
   const { format, formatAdvance, countryConfig } = useCurrency();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeCartDrawer();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, closeCartDrawer]);
 
   if (pathname && pathname.startsWith("/admin")) {
     return null;
@@ -18,7 +29,7 @@ export default function CartDrawer() {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Shopping Bag">
       {/* Backdrop */}
       <div
         onClick={closeCartDrawer}
@@ -78,10 +89,13 @@ export default function CartDrawer() {
               </div>
             ) : (
               items.map((item) => (
-                <div key={`${item.id}-${item.size}`} className="flex gap-3.5 pb-4 border-b border-purple-900/40">
-                  <img
+                <div key={`${item.id}-${item.size || ""}-${item.color || ""}`} className="flex gap-3.5 pb-4 border-b border-purple-900/40">
+                  <StoreImage
                     src={item.image}
                     alt={item.name}
+                    width={64}
+                    height={80}
+                    sizes="64px"
                     className="w-16 h-20 rounded-lg object-cover bg-[#120220] border border-purple-500/30 shrink-0"
                   />
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -90,8 +104,12 @@ export default function CartDrawer() {
                         {item.category}
                       </div>
                       <h4 className="text-xs font-bold text-white truncate mt-0.5">{item.name}</h4>
-                      {item.size && (
-                        <p className="text-[11px] text-purple-300/80 mt-0.5">Size: {item.size}</p>
+                      {(item.size || item.color) && (
+                        <p className="text-[11px] text-purple-300/80 mt-0.5">
+                          {item.size ? `Size: ${item.size}` : ""}
+                          {item.size && item.color ? " • " : ""}
+                          {item.color ? item.color : ""}
+                        </p>
                       )}
                     </div>
 
@@ -102,23 +120,26 @@ export default function CartDrawer() {
 
                       <div className="flex items-center gap-2 border border-purple-500/30 rounded-md px-1.5 py-0.5 bg-[#120220]">
                         <button
-                          onClick={() => updateQty(item.id, item.quantity - 1, item.size)}
+                          onClick={() => updateQty(item.id, item.quantity - 1, item.size, item.color)}
                           className="text-purple-300 hover:text-white p-0.5"
+                          aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="text-xs font-bold text-white px-1">{item.quantity}</span>
                         <button
-                          onClick={() => updateQty(item.id, item.quantity + 1, item.size)}
+                          onClick={() => updateQty(item.id, item.quantity + 1, item.size, item.color)}
                           className="text-purple-300 hover:text-white p-0.5"
+                          aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
                       </div>
 
                       <button
-                        onClick={() => removeFromCart(item.id, item.size)}
+                        onClick={() => removeFromCart(item.id, item.size, item.color)}
                         className="text-purple-400 hover:text-rose-400 p-1 transition"
+                        aria-label="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

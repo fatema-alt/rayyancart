@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import OrderSuccessClient from "./OrderSuccessClient";
-import { verifyAdminToken, verifyCustomerToken } from "@/lib/auth";
+import { verifyAdminToken, verifyCustomerToken, getLast10Digits } from "@/lib/auth";
 import { getPublicStorefrontBootstrap } from "@/lib/settingsStore";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +42,13 @@ export default async function OrderSuccessPage({
   const tokenMatch =
     Boolean(order.publicToken) && searchParams?.token === order.publicToken;
   const custPhone = await verifyCustomerToken(cookieStore.get("rayyan_customer_session")?.value);
+  const custLast10 = custPhone ? getLast10Digits(custPhone) : null;
   const admin = await verifyAdminToken(cookieStore.get("rayyan_admin_auth")?.value);
 
   const isOwner =
     tokenMatch ||
     Boolean(admin) ||
-    (custPhone && order.customerPhone.includes(custPhone.slice(-10))) ||
-    !order.publicToken; // legacy orders before publicToken existed
+    Boolean(custLast10 && order.customerPhone.endsWith(custLast10));
 
   if (!isOwner) {
     return (

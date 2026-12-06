@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "./ProductDetailClient";
@@ -26,19 +27,65 @@ function findBestSlugMatch(targetSlug: string, candidates: { slug: string }[]) {
   return null;
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
-  const bootstrap = await getPublicStorefrontBootstrap();
+const resolveProductBySlug = cache(async (rawSlug: string) => {
   let product = await prisma.product.findUnique({
-    where: { slug: params.slug },
+    where: { slug: rawSlug },
+    include: {
+      variants: { where: { isActive: true } },
+      reviews: {
+        where: { status: "APPROVED" },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      },
+    },
   });
 
   if (!product) {
-    const all = await prisma.product.findMany({ select: { slug: true, name: true, description: true, metaTitle: true, metaDesc: true, images: true } });
-    const matchedSlug = findBestSlugMatch(params.slug, all);
-    if (matchedSlug) {
-      product = (all.find((p) => p.slug === matchedSlug) as any) || null;
+    const tokens = rawSlug
+      .toLowerCase()
+      .split("-")
+      .filter((t) => t.length >= 3)
+      .slice(0, 4);
+
+    if (tokens.length >= 2) {
+      const candidates = await prisma.product.findMany({
+        where: {
+          status: "ACTIVE",
+          OR: tokens.map((t) => ({ slug: { contains: t, mode: "insensitive" as const } })),
+        },
+        select: { slug: true },
+        take: 25,
+      });
+
+      const matchedSlug = findBestSlugMatch(rawSlug, candidates);
+      if (matchedSlug) {
+        product = await prisma.product.findUnique({
+          where: { slug: matchedSlug },
+          include: {
+            variants: { where: { isActive: true } },
+            reviews: {
+              where: { status: "APPROVED" },
+              orderBy: { createdAt: "desc" },
+              take: 30,
+            },
+          },
+        });
+      }
     }
   }
+
+  if (!product || product.status === "ARCHIVED" || product.status === "DRAFT") {
+    return null;
+  }
+
+  return product;
+});
+
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const [bootstrap, product] = await Promise.all([
+    getPublicStorefrontBootstrap(),
+    resolveProductBySlug(params.slug),
+  ]);
 
   if (!product) {
     return { title: `Product Not Found | ${bootstrap.brand.name}` };
@@ -47,7 +94,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const baseUrl = (bootstrap.brand.domain || "https://rayyancart.com").replace(/\/$/, "");
   const seoTitle = product.metaTitle || `${product.name} | ${bootstrap.brand.name}`;
   const seoDesc = product.metaDesc || product.description || bootstrap.brand.description;
-  let seoImage = "https://arialkha.com/assets/images/product/thumbnail/2026/Oct/17922430179696.webp";
+  let seoImage = `${baseUrl}/rayyancart-logo.svg`;
   try {
     const imgs = typeof product.images === "string" ? JSON.parse(product.images) : product.images;
     if (Array.isArray(imgs) && imgs[0]) seoImage = imgs[0];
@@ -81,40 +128,9 @@ export default async function ProductDetailPage({
 }: {
   params: { slug: string };
 }) {
-  let product = await prisma.product.findUnique({
-    where: { slug: params.slug },
-    include: {
-      variants: { where: { isActive: true } },
-      reviews: {
-        where: { status: "APPROVED" },
-        orderBy: { createdAt: "desc" },
-        take: 30,
-      },
-    },
-  });
+  const product = await resolveProductBySlug(params.slug);
 
   if (!product) {
-    const allProds = await prisma.product.findMany({
-      select: { id: true, slug: true },
-    });
-    const matchedSlug = findBestSlugMatch(params.slug, allProds);
-
-    if (matchedSlug) {
-      product = await prisma.product.findUnique({
-        where: { slug: matchedSlug },
-        include: {
-          variants: { where: { isActive: true } },
-          reviews: {
-            where: { status: "APPROVED" },
-            orderBy: { createdAt: "desc" },
-            take: 30,
-          },
-        },
-      });
-    }
-  }
-
-  if (!product || product.status === "ARCHIVED") {
     notFound();
   }
 
@@ -123,7 +139,7 @@ export default async function ProductDetailPage({
       where: {
         category: product.category,
         slug: { not: product.slug },
-        status: { not: "ARCHIVED" },
+        status: "ACTIVE",
       },
       take: 4,
     }),

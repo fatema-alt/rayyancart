@@ -5,6 +5,8 @@ import {
   verifyCustomerToken,
   hashPassword,
   verifyPassword,
+  normalizePhone,
+  getLast10Digits,
 } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 
@@ -35,8 +37,16 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const cleanPhone = String(phone).trim();
+      const cleanPhone = normalizePhone(String(phone));
+      const last10 = getLast10Digits(cleanPhone);
       const cleanEmail = String(email).trim().toLowerCase();
+
+      if (!last10) {
+        return NextResponse.json(
+          { success: false, message: "সঠিক মোবাইল নম্বর প্রদান করুন।" },
+          { status: 400 }
+        );
+      }
 
       if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
         return NextResponse.json(
@@ -45,43 +55,39 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const existing = await prisma.customer.findUnique({
-        where: { phone: cleanPhone },
+      const existing = await prisma.customer.findFirst({
+        where: {
+          OR: [
+            { phone: cleanPhone },
+            { phone: { endsWith: last10 } },
+            { email: cleanEmail },
+          ],
+        },
       });
 
-      if (existing && existing.password) {
+      if (existing) {
         return NextResponse.json(
-          { success: false, message: "এই মোবাইল নম্বরে ইতিমধ্যে একটি অ্যাকাউন্ট আছে। অনুগ্রহ করে লগইন করুন।" },
-          { status: 400 }
+          {
+            success: false,
+            message:
+              "এই মোবাইল নম্বর বা ইমেইলে ইতিমধ্যে একটি প্রোফাইল আছে। অনুগ্রহ করে OTP দিয়ে লগইন করুন।",
+          },
+          { status: 409 }
         );
       }
 
       const hashedPassword = await hashPassword(String(password));
 
-      let customer;
-      if (existing) {
-        customer = await prisma.customer.update({
-          where: { id: existing.id },
-          data: {
-            name: String(name).trim(),
-            email: cleanEmail,
-            password: hashedPassword,
-            address: address ? String(address).trim() : existing.address,
-            city: city || existing.city,
-          },
-        });
-      } else {
-        customer = await prisma.customer.create({
-          data: {
-            name: String(name).trim(),
-            phone: cleanPhone,
-            email: cleanEmail,
-            password: hashedPassword,
-            address: address ? String(address).trim() : "",
-            city: city || "Dhaka",
-          },
-        });
-      }
+      const customer = await prisma.customer.create({
+        data: {
+          name: String(name).trim().slice(0, 100),
+          phone: cleanPhone,
+          email: cleanEmail,
+          password: hashedPassword,
+          address: address ? String(address).trim().slice(0, 500) : "",
+          city: city ? String(city).trim().slice(0, 60) : "Dhaka",
+        },
+      });
 
       const signedToken = await createCustomerToken(customer.phone);
 
@@ -128,13 +134,19 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const cleanPhone = String(phone).trim();
-      const digits = cleanPhone.replace(/[^0-9]/g, "");
-      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+      const cleanPhone = normalizePhone(String(phone));
+      const last10 = getLast10Digits(cleanPhone);
+
+      if (!last10) {
+        return NextResponse.json(
+          { success: false, message: "সঠিক মোবাইল নম্বর প্রদান করুন।" },
+          { status: 400 }
+        );
+      }
 
       const customer =
         (await prisma.customer.findUnique({ where: { phone: cleanPhone } })) ||
-        (last10 ? await prisma.customer.findFirst({ where: { phone: { contains: last10 } } }) : null);
+        (await prisma.customer.findFirst({ where: { phone: { endsWith: last10 } } }));
 
       if (!customer || !customer.password) {
         return NextResponse.json(
@@ -228,7 +240,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Customer auth error:", error);
     return NextResponse.json(
-      { success: false, message: "সার্ভারে ত্রুটি হয়েছে।", error: error.message },
+      { success: false, message: "সার্ভারে ত্রুটি হয়েছে।" },
       { status: 500 }
     );
   }
@@ -240,15 +252,21 @@ export async function GET(req: NextRequest) {
     const verifiedPhone = await verifyCustomerToken(rawSessionCookie);
 
     if (!verifiedPhone) {
-      // Optional: safe single-order status check ONLY if BOTH exact orderNumber AND phone match (returns non-PII status only)
+      // Safe single-order status check ONLY if exact orderNumber AND valid >=8-digit phone match (returns non-PII status only)
       const queryOrderNumber = req.nextUrl.searchParams.get("orderNumber")?.trim().toUpperCase();
       const queryPhone = req.nextUrl.searchParams.get("phone")?.trim();
       if (queryOrderNumber && queryPhone) {
-        const last10 = queryPhone.replace(/[^0-9]/g, "").slice(-10);
+        const last10 = getLast10Digits(queryPhone);
+        if (!last10) {
+          return NextResponse.json(
+            { loggedIn: false, message: "সঠিক মোবাইল নম্বর প্রদান করুন।" },
+            { status: 400 }
+          );
+        }
         const order = await prisma.order.findFirst({
           where: {
             orderNumber: queryOrderNumber,
-            customerPhone: { contains: last10 },
+            customerPhone: { endsWith: last10 },
           },
           select: {
             id: true,
@@ -277,8 +295,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loggedIn: false });
     }
 
-    const digits = verifiedPhone.replace(/[^0-9]/g, "");
-    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    const last10 = getLast10Digits(verifiedPhone);
 
     const customer = await prisma.customer.findUnique({
       where: { phone: verifiedPhone },
@@ -286,7 +303,7 @@ export async function GET(req: NextRequest) {
 
     const orders = await prisma.order.findMany({
       where: last10
-        ? { customerPhone: { contains: last10 } }
+        ? { customerPhone: { endsWith: last10 } }
         : { customerPhone: verifiedPhone },
       include: { items: true, transactions: true },
       orderBy: { createdAt: "desc" },
@@ -310,6 +327,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("Customer session fetch error:", error);
-    return NextResponse.json({ loggedIn: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ loggedIn: false }, { status: 500 });
   }
 }

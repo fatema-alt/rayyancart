@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminToken } from "@/lib/auth";
+import { normalizePhone, getLast10Digits } from "@/lib/auth";
+import { requireAdmin } from "@/lib/adminGuard";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
@@ -14,18 +15,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { customerName, customerPhone, customerEmail, destination, address, cartItems, subtotal } = body;
 
-    if (!customerPhone || String(customerPhone).trim().length < 8) {
+    const cleanPhone = normalizePhone(String(customerPhone || ""));
+    const last10 = getLast10Digits(cleanPhone);
+    if (!last10) {
       return NextResponse.json({ success: false, message: "Valid phone number required" }, { status: 400 });
-    }
-
-    let cleanPhone = String(customerPhone).trim();
-    const digits = cleanPhone.replace(/[^0-9]/g, "");
-    if (digits.startsWith("880") && digits.length >= 13) {
-      cleanPhone = "0" + digits.slice(3);
-    } else if (digits.length === 10 && digits.startsWith("1")) {
-      cleanPhone = "0" + digits;
-    } else if (digits.length === 11 && digits.startsWith("01")) {
-      cleanPhone = digits;
     }
 
     const cleanName = customerName ? String(customerName).trim().slice(0, 100) : null;
@@ -34,12 +27,10 @@ export async function POST(req: NextRequest) {
     const itemsJson = typeof cartItems === "string" ? cartItems : JSON.stringify(cartItems || []);
     const verifiedSubtotal = Math.max(0, Number(subtotal) || 0);
 
-    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const existing = await prisma.abandonedCart.findFirst({
       where: {
-        customerPhone: { contains: last10 },
+        customerPhone: { endsWith: last10 },
         createdAt: { gte: yesterday },
         step: { in: ["CHECKOUT_STARTED", "ABANDONED"] },
       },
@@ -78,17 +69,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, leadId: lead.id });
   } catch (error: any) {
     console.error("Lead capture error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to save lead" }, { status: 500 });
   }
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const leads = await prisma.abandonedCart.findMany({
       orderBy: { updatedAt: "desc" },
@@ -112,17 +100,14 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("Fetch leads error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to load leads" }, { status: 500 });
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
-    const authCookie = req.cookies.get("rayyan_admin_auth")?.value;
-    const admin = await verifyAdminToken(authCookie);
-    if (!admin) {
-      return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 401 });
-    }
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    if (auth.errorResponse) return auth.errorResponse;
 
     const body = await req.json();
     const { id, step, notes } = body;
@@ -142,6 +127,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, lead: updated });
   } catch (error: any) {
     console.error("Update lead error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to update lead" }, { status: 500 });
   }
 }

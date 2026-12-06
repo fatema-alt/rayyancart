@@ -9,7 +9,23 @@ if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
 }
 
 function getEffectiveSecret(): string {
-  return SECRET || "rayyancart_fallback_secret_set_AUTH_SECRET_env";
+  if (SECRET) return SECRET;
+  throw new Error("AUTH_SECRET environment variable must be set in production.");
+}
+
+export function normalizePhone(raw: string): string {
+  const trimmed = String(raw || "").trim();
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  if (digits.startsWith("880") && digits.length >= 13) return "0" + digits.slice(3);
+  if (digits.length === 10 && digits.startsWith("1")) return "0" + digits;
+  if (digits.length === 11 && digits.startsWith("01")) return digits;
+  return trimmed;
+}
+
+export function getLast10Digits(raw: string): string | null {
+  const digits = String(raw || "").replace(/[^0-9]/g, "");
+  if (digits.length < 8) return null;
+  return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
 function toBase64Url(str: string): string {

@@ -15,6 +15,10 @@ export default function OrderSuccessClient({
   brandName?: string;
 }) {
   useEffect(() => {
+    try {
+      localStorage.removeItem("rayyancart_items");
+      window.dispatchEvent(new Event("cart-updated"));
+    } catch {}
     trackPurchase({
       orderNumber: order.orderNumber,
       totalAmount: order.totalAmount,

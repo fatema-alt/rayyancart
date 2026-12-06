@@ -6,6 +6,7 @@ import { useCart } from "@/lib/cartStore";
 import { useCurrency } from "@/lib/currencyStore";
 import { useStoreConfig } from "@/context/StoreConfigContext";
 import { trackBeginCheckout } from "@/lib/gtm";
+import StoreImage from "@/components/StoreImage";
 import {
   ShieldCheck,
   CheckCircle,
@@ -64,6 +65,19 @@ export default function CheckoutPage() {
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const discountedSubtotal = Math.max(0, totalAmount - couponDiscount);
   const grandTotal = discountedSubtotal + deliveryChargeBdt;
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("payment_failed") === "1") {
+        setErrorMsg("Payment failed or was not completed. Please try again or choose another payment method.");
+      } else if (params.get("cancelled") === "1") {
+        setErrorMsg("Payment was cancelled. Your bag items are still saved—you can complete your order anytime.");
+      } else if (params.get("error")) {
+        setErrorMsg("Unable to verify payment session. Please try again.");
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (items.length > 0) {
@@ -233,11 +247,16 @@ export default function CheckoutPage() {
 
       const data = await res.json();
       if (res.ok && data.orderId) {
-        localStorage.removeItem("rayyancart_items");
-        window.dispatchEvent(new Event("cart-updated"));
-        if (data.redirectUrl) {
-          window.location.href = data.redirectUrl;
+        const isOnlineGateway = paymentMode === "STRIPE" || paymentMode === "BKASH";
+        if (isOnlineGateway) {
+          if (data.redirectUrl) {
+            window.location.href = data.redirectUrl;
+          } else {
+            setErrorMsg(data.message || "Payment gateway did not return a checkout URL.");
+          }
         } else {
+          localStorage.removeItem("rayyancart_items");
+          window.dispatchEvent(new Event("cart-updated"));
           router.push(`/order-success/${data.orderId}?token=${data.publicToken || ""}`);
         }
       } else {
@@ -336,12 +355,7 @@ export default function CheckoutPage() {
                   type="tel"
                   required
                   value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    if (e.target.value.replace(/[^0-9]/g, "").length >= 10) {
-                      captureLead(e.target.value);
-                    }
-                  }}
+                  onChange={(e) => setPhone(e.target.value)}
                   onBlur={() => captureLead()}
                   placeholder={isBgd ? "01XXXXXXXXX" : "Phone number"}
                   className="w-full pl-14 pr-3.5 py-2.5 rounded-xl bg-[#120220] border border-purple-500/30 text-white placeholder-purple-300/40 text-xs focus:outline-none focus:border-amber-400"
@@ -655,10 +669,13 @@ export default function CheckoutPage() {
             <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
               {items.map((item) => (
                 <div key={`${item.id}-${item.size}-${item.color}`} className="flex gap-3 items-center">
-                  <img
+                  <StoreImage
                     src={item.image}
                     alt={item.name}
-                    className="w-12 h-14 rounded-lg object-cover bg-[#120220] border border-purple-500/30"
+                    width={48}
+                    height={56}
+                    sizes="48px"
+                    className="w-12 h-14 rounded-lg object-cover bg-[#120220] border border-purple-500/30 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <h4 className="text-xs font-bold text-white truncate">{item.name}</h4>
