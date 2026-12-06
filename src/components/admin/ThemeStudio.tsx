@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import {
   StorefrontThemeConfig,
   DEFAULT_THEME_CONFIG,
@@ -10,7 +9,6 @@ import {
 import {
   Palette,
   Sliders,
-  Layout,
   Image as ImageIcon,
   Type,
   Save,
@@ -27,10 +25,6 @@ import {
   Bell,
   RefreshCw,
   Gift,
-  ChevronUp,
-  ChevronDown,
-  EyeOff,
-  Layers,
 } from "lucide-react";
 
 interface ThemeStudioProps {
@@ -50,7 +44,6 @@ export default function ThemeStudio({
 }: ThemeStudioProps) {
   const [config, setConfig] = useState<StorefrontThemeConfig>(initialConfig);
   const [activeTab, setActiveTab] = useState<
-    | "layout"
     | "global"
     | "announcement"
     | "hero"
@@ -59,10 +52,10 @@ export default function ThemeStudio({
     | "catalog"
     | "product"
     | "footer"
-  >((initialTab as any) || "layout");
+  >(initialTab && initialTab !== "layout" ? (initialTab as any) : "hero");
 
   useEffect(() => {
-    if (initialTab) {
+    if (initialTab && initialTab !== "layout") {
       setActiveTab(initialTab as any);
     }
   }, [initialTab]);
@@ -272,7 +265,6 @@ export default function ThemeStudio({
       {/* Main Studio Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
         {[
-          { id: "layout", label: "Page Builder", icon: Layers },
           { id: "hero", label: "Campaign Banners", icon: ImageIcon },
           { id: "global", label: "Branding & Colors", icon: Palette },
           { id: "announcement", label: "Announcement Bar", icon: Bell },
@@ -300,150 +292,6 @@ export default function ThemeStudio({
           );
         })}
       </div>
-
-      {/* TAB 0: HOMEPAGE PAGE BUILDER & SECTION REORDER */}
-      {activeTab === "layout" && (
-        <div className="space-y-6">
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950/60 to-slate-900 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold mb-1 border border-purple-500/30">
-                <Layers className="w-3.5 h-3.5 text-amber-400" />
-                <span>Visual Section Manager</span>
-              </div>
-              <h2 className="text-lg font-bold text-white">Homepage Sections & Layout Order</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                মাউস বা বাটন দিয়ে সেকশনের অবস্থান (Order) উপরে-নিচে পরিবর্তন করুন এবং প্রয়োজনে অন/অফ করুন।
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/admin/builder"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
-              >
-                <Layers className="w-4 h-4" />
-                <span>Open Full Drag & Drop Studio</span>
-              </Link>
-              <button
-                onClick={() => onSave(config)}
-                disabled={saving}
-                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-2 self-start sm:self-auto"
-              >
-                <Save className="w-4 h-4" />
-                <span>Save Layout</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Sections List */}
-          <div className="space-y-3">
-            {(config.layoutSections || DEFAULT_THEME_CONFIG.layoutSections || []).map((section, sIdx, arr) => {
-              const isEnabled = section.enabled !== false;
-              return (
-                <div
-                  key={section.id}
-                  className={`p-4 rounded-xl border transition-all flex items-center justify-between gap-4 ${
-                    isEnabled
-                      ? "bg-slate-900/80 border-purple-500/30 shadow-sm"
-                      : "bg-slate-950/40 border-slate-800 opacity-60"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex flex-col gap-1">
-                      <button
-                        onClick={() => {
-                          if (sIdx === 0) return;
-                          const next = [...(config.layoutSections || DEFAULT_THEME_CONFIG.layoutSections || [])];
-                          const temp = next[sIdx - 1];
-                          next[sIdx - 1] = next[sIdx];
-                          next[sIdx] = temp;
-                          setConfig({ ...config, layoutSections: next });
-                        }}
-                        disabled={sIdx === 0}
-                        className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 flex items-center justify-center transition cursor-pointer"
-                        title="Move Up"
-                      >
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (sIdx === arr.length - 1) return;
-                          const next = [...(config.layoutSections || DEFAULT_THEME_CONFIG.layoutSections || [])];
-                          const temp = next[sIdx + 1];
-                          next[sIdx + 1] = next[sIdx];
-                          next[sIdx] = temp;
-                          setConfig({ ...config, layoutSections: next });
-                        }}
-                        disabled={sIdx === arr.length - 1}
-                        className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 flex items-center justify-center transition cursor-pointer"
-                        title="Move Down"
-                      >
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="w-8 h-8 rounded-lg bg-purple-900/40 border border-purple-500/30 text-amber-400 flex items-center justify-center font-bold text-xs shrink-0">
-                      #{sIdx + 1}
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">{section.title}</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          isEnabled
-                            ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                            : "bg-slate-800 text-slate-400"
-                        }`}>
-                          {isEnabled ? "Visible" : "Hidden"}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400 truncate mt-0.5">
-                        {section.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => {
-                        const next = [...(config.layoutSections || DEFAULT_THEME_CONFIG.layoutSections || [])];
-                        next[sIdx] = { ...next[sIdx], enabled: !isEnabled };
-                        setConfig({ ...config, layoutSections: next });
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
-                        isEnabled
-                          ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20"
-                          : "bg-slate-800 text-slate-400 border-slate-700 hover:text-white"
-                      }`}
-                    >
-                      {isEnabled ? (
-                        <>
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Visible</span>
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" />
-                          <span>Hidden</span>
-                        </>
-                      )}
-                    </button>
-
-                    {section.id !== "categories" && section.id !== "catalog" && (
-                      <button
-                        onClick={() => setActiveTab(section.id as any)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition cursor-pointer"
-                        title="Configure this section"
-                      >
-                        Configure →
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* TAB 1: HERO MEGA CAMPAIGN BANNER SLIDER */}
       {activeTab === "hero" && (

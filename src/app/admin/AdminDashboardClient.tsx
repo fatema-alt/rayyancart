@@ -20,6 +20,7 @@ const AdminAbandonedLeadsTab = dynamic(() => import("@/components/admin/AdminAba
 const AdminCustomersTab = dynamic(() => import("@/components/admin/AdminCustomersTab"), { ssr: false, loading: TabLoader });
 const AdminOmnichannelTab = dynamic(() => import("@/components/admin/AdminOmnichannelTab"), { ssr: false, loading: TabLoader });
 const AdminReviewsTab = dynamic(() => import("@/components/admin/AdminReviewsTab"), { ssr: false, loading: TabLoader });
+const AdminPagesTab = dynamic(() => import("@/components/admin/AdminPagesTab"), { ssr: false, loading: TabLoader });
 import {
   LayoutDashboard,
   Package,
@@ -74,6 +75,7 @@ import {
   BarChart3,
   Box,
   Key,
+  FileText,
 } from "lucide-react";
 
 export default function AdminDashboardClient({
@@ -1143,18 +1145,23 @@ export default function AdminDashboardClient({
 
                 <button
                   onClick={() => {
-                    setThemeStudioTab("layout");
-                    setActiveMenu("theme-studio");
+                    setActiveMenu("pages");
                     setSidebarOpen(false);
                   }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition ${
+                    activeMenu === "pages"
+                      ? isDarkMode
+                        ? "bg-purple-600/25 text-amber-300 font-bold border border-purple-500/35"
+                        : "bg-purple-50 text-purple-800 font-bold border border-purple-200"
+                      : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                  }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Layers className="w-4 h-4 text-purple-400" />
-                    <span>Page Layout Builder</span>
+                    <FileText className="w-4 h-4 text-amber-400" />
+                    <span>Pages</span>
                   </div>
                   <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-purple-500/20 text-purple-300">
-                    Drag
+                    Manage
                   </span>
                 </button>
 
@@ -2579,6 +2586,11 @@ export default function AdminDashboardClient({
               }}
             />
           )}
+
+          {/* ==================================================== */}
+          {/* PAGES & LANDING FUNNELS                              */}
+          {/* ==================================================== */}
+          {activeMenu === "pages" && <AdminPagesTab isDarkMode={isDarkMode} />}
 
           {/* ==================================================== */}
           {/* THEME STUDIO (STOREFRONT CUSTOMIZER)                 */}

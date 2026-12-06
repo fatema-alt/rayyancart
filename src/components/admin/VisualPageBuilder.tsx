@@ -157,6 +157,7 @@ export default function VisualPageBuilder() {
   const [localRecoveryBlocks, setLocalRecoveryBlocks] = useState<PageBlock[] | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const handledUrlParamsRef = useRef(false);
 
   const activePage = pages.find((p) => p.slug === activeSlug) || pages[0] || null;
   const activeBlocks = activePage?.blocks || [];
@@ -205,7 +206,19 @@ export default function VisualPageBuilder() {
           });
         }
 
-        const initial = loadedPages.find((p) => p.slug === "home") || loadedPages[0];
+        let requestedSlug: string | null = null;
+        let shouldOpenNewModal = false;
+        if (!handledUrlParamsRef.current && typeof window !== "undefined") {
+          handledUrlParamsRef.current = true;
+          const params = new URLSearchParams(window.location.search);
+          requestedSlug = params.get("page");
+          shouldOpenNewModal = params.get("new") === "1" || params.get("new") === "true";
+        }
+
+        const initial =
+          (requestedSlug && loadedPages.find((p) => p.slug === requestedSlug)) ||
+          loadedPages.find((p) => p.slug === "home") ||
+          loadedPages[0];
         if (initial) {
           setActiveSlug(initial.slug);
           setHistory([initial.blocks]);
@@ -214,6 +227,10 @@ export default function VisualPageBuilder() {
             setSelectedBlockId(initial.blocks[0].id);
             setInspectorMode("block");
           }
+        }
+        if (shouldOpenNewModal) {
+          setNewPageKind("landing");
+          setShowNewPageModal(true);
         }
       }
     } catch {
