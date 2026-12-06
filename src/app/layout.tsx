@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Roboto, Newsreader } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -9,28 +8,6 @@ import Script from "next/script";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { StoreConfigProvider } from "@/context/StoreConfigContext";
 import { getPublicStorefrontBootstrap } from "@/lib/settingsStore";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
-
-const roboto = Roboto({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "700", "900"],
-  variable: "--font-roboto",
-  display: "swap",
-});
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-display",
-  display: "swap",
-  adjustFontFallback: false,
-});
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +73,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark scroll-smooth ${plusJakartaSans.variable} ${roboto.variable} ${newsreader.variable}`}
+      className="dark scroll-smooth"
       suppressHydrationWarning
       style={
         {
@@ -106,6 +83,12 @@ export default async function RootLayout({
       }
     >
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;700;900&display=swap"
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

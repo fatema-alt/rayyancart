@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 :root {
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-roboto: "Roboto";
+  --font-display: "Newsreader";
   --font-sans: var(--font-jakarta), var(--font-roboto), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: var(--font-display), Georgia, serif;
 }
