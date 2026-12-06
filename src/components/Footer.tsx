@@ -79,26 +79,25 @@ export default function Footer() {
   );
 
   return (
-    <footer className="bg-white dark:bg-[#0A080D] border-t border-stone-200 dark:border-white/10 mt-20 text-stone-600 dark:text-stone-400 transition-colors duration-200">
+    <footer className="bg-[#0C0214] border-t border-purple-900/50 mt-20 text-purple-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
           {/* Brand & Direct Contact Info */}
           <div className="lg:col-span-4 space-y-5">
             <Link href="/" className="inline-block">
-              <RayyanLogo variant="dark" size="md" showTagline={true} className="hidden dark:flex" />
-              <RayyanLogo variant="light" size="md" showTagline={true} className="flex dark:hidden" />
+              <RayyanLogo variant="dark" size="md" showTagline={true} />
             </Link>
 
-            <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed max-w-sm">
+            <p className="text-sm text-purple-200/75 leading-relaxed max-w-sm">
               {brandDescription}
             </p>
 
             <div className="space-y-2.5 pt-1 text-xs">
               <a
                 href={`tel:${hotlineRaw}`}
-                className="flex items-center gap-2.5 text-stone-700 dark:text-stone-300 hover:text-amber-700 dark:hover:text-[#E5A93C] transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
               >
-                <PhoneCall className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0" strokeWidth={1.5} />
+                <PhoneCall className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
                 <span className="tabular-nums">{hotline}</span>
               </a>
 
@@ -106,27 +105,27 @@ export default function Footer() {
                 href={`https://wa.me/${whatsappClean}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2.5 text-stone-700 dark:text-stone-300 hover:text-amber-700 dark:hover:text-[#E5A93C] transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
               >
-                <MessageCircle className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0" strokeWidth={1.5} />
+                <MessageCircle className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
                 <span>{isBD ? "হোয়াটসঅ্যাপ সাপোর্ট" : "WhatsApp Support"}</span>
               </a>
 
               <a
                 href={`mailto:${email}`}
-                className="flex items-center gap-2.5 text-stone-700 dark:text-stone-300 hover:text-amber-700 dark:hover:text-[#E5A93C] transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
               >
-                <Mail className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0" strokeWidth={1.5} />
+                <Mail className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
                 <span>{email}</span>
               </a>
 
-              <div className="flex items-start gap-2.5 text-stone-500 dark:text-stone-400">
-                <MapPin className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="flex items-start gap-2.5 text-purple-300/75">
+                <MapPin className="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>{address}</span>
               </div>
 
-              <div className="flex items-start gap-2.5 text-stone-500 dark:text-stone-400">
-                <Clock className="w-4 h-4 text-stone-400 dark:text-stone-500 shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="flex items-start gap-2.5 text-purple-300/75">
+                <Clock className="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>{hours}</span>
               </div>
             </div>
@@ -134,14 +133,14 @@ export default function Footer() {
 
           {/* Column 2: Collections */}
           <div className="lg:col-span-3 space-y-4">
-            <h4 className="text-sm font-medium text-stone-900 dark:text-stone-100">
+            <h4 className="text-sm font-medium text-white">
               {isBD ? "কালেকশন ও ক্যাটাগরি" : "Collections"}
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
                   href="/category"
-                  className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                  className="hover:text-amber-300 transition-colors"
                 >
                   {isBD ? "সব ক্যাটাগরি" : "All Categories"}
                 </Link>
@@ -149,7 +148,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/#catalogue"
-                  className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                  className="hover:text-amber-300 transition-colors"
                 >
                   {isBD ? "সব পণ্য দেখুন" : "Shop All Products"}
                 </Link>
@@ -158,7 +157,7 @@ export default function Footer() {
                 <li key={cat.slug}>
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                    className="hover:text-amber-300 transition-colors"
                   >
                     {isBD && cat.nameBn ? cat.nameBn : cat.name}
                   </Link>
@@ -169,7 +168,7 @@ export default function Footer() {
 
           {/* Column 3: Customer Service */}
           <div className="lg:col-span-3 space-y-4">
-            <h4 className="text-sm font-medium text-stone-900 dark:text-stone-100">
+            <h4 className="text-sm font-medium text-white">
               {isBD ? "কাস্টমার সার্ভিস" : "Customer Service"}
             </h4>
             <ul className="space-y-2.5 text-sm">
@@ -180,7 +179,7 @@ export default function Footer() {
                       href={item.href}
                       target={item.openInNewTab ? "_blank" : undefined}
                       rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD && item.labelBn ? item.labelBn : item.label}
                     </Link>
@@ -191,7 +190,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/account"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "অর্ডার ট্র্যাক করুন" : "Track Your Order"}
                     </Link>
@@ -199,7 +198,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/policy/shipping"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "ডেলিভারি ও শিপিং পলিসি" : "Shipping & Advance Delivery"}
                     </Link>
@@ -207,7 +206,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/policy/returns"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "৭ দিনের রিটার্ন ও এক্সচেঞ্জ" : "7-Day Returns & Exchange"}
                     </Link>
@@ -215,7 +214,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/policy/fraud-prevention"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "অ্যান্টি-ফ্রড গ্যারান্টি" : "Anti-Fraud Guarantee"}
                     </Link>
@@ -223,7 +222,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/contact"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "সাপোর্ট ও যোগাযোগ" : "Contact Support"}
                     </Link>
@@ -235,7 +234,7 @@ export default function Footer() {
 
           {/* Column 4: Company, Policies & Payment */}
           <div className="lg:col-span-2 space-y-4">
-            <h4 className="text-sm font-medium text-stone-900 dark:text-stone-100">
+            <h4 className="text-sm font-medium text-white">
               {isBD ? "তথ্য ও নীতিমালা" : "Information"}
             </h4>
             <ul className="space-y-2.5 text-sm">
@@ -246,7 +245,7 @@ export default function Footer() {
                       href={item.href}
                       target={item.openInNewTab ? "_blank" : undefined}
                       rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD && item.labelBn ? item.labelBn : item.label}
                     </Link>
@@ -257,7 +256,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/about"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? `${brandName} সম্পর্কে` : `About ${brandName}`}
                     </Link>
@@ -265,7 +264,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/checkout"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "চেকআউট" : "Checkout"}
                     </Link>
@@ -273,7 +272,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/policy/privacy"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "প্রাইভেসি পলিসি" : "Privacy Policy"}
                     </Link>
@@ -281,7 +280,7 @@ export default function Footer() {
                   <li>
                     <Link
                       href="/policy/terms"
-                      className="hover:text-stone-950 dark:hover:text-[#E5A93C] transition-colors"
+                      className="hover:text-amber-300 transition-colors"
                     >
                       {isBD ? "শর্তাবলি" : "Terms of Service"}
                     </Link>
@@ -292,30 +291,30 @@ export default function Footer() {
 
             {/* Payment Methods Summary */}
             <div className="pt-3 space-y-2">
-              <p className="text-xs font-medium text-stone-800 dark:text-stone-200">
+              <p className="text-xs font-medium text-white">
                 {isBD ? "পেমেন্ট মাধ্যম" : "Payment Options"}
               </p>
               <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-                <span className="px-2 py-1 rounded-md bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300">
+                <span className="px-2.5 py-1 rounded-md bg-amber-400/15 border border-amber-400/30 text-amber-300">
                   Cash on Delivery
                 </span>
                 {(paymentMethods?.enableBkash ?? true) && (
-                  <span className="px-2 py-1 rounded-md bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300">
+                  <span className="px-2.5 py-1 rounded-md bg-[#1A032F] border border-purple-500/25 text-purple-200">
                     bKash
                   </span>
                 )}
                 {(paymentMethods?.enableNagad ?? true) && (
-                  <span className="px-2 py-1 rounded-md bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300">
+                  <span className="px-2.5 py-1 rounded-md bg-[#1A032F] border border-purple-500/25 text-purple-200">
                     Nagad
                   </span>
                 )}
                 {(paymentMethods?.enableSslcommerz ?? true) && (
-                  <span className="px-2 py-1 rounded-md bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300">
+                  <span className="px-2.5 py-1 rounded-md bg-[#1A032F] border border-purple-500/25 text-purple-200">
                     SSLCommerz
                   </span>
                 )}
                 {(paymentMethods?.enableStripe ?? true) && (
-                  <span className="px-2 py-1 rounded-md bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300">
+                  <span className="px-2.5 py-1 rounded-md bg-[#1A032F] border border-purple-500/25 text-purple-200">
                     Cards / Stripe
                   </span>
                 )}
@@ -326,8 +325,8 @@ export default function Footer() {
       </div>
 
       {/* Bottom Legal & Delivery Bar */}
-      <div className="border-t border-stone-200 dark:border-white/10 py-5 bg-[#FAF8F5] dark:bg-[#070609]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
+      <div className="border-t border-purple-950/80 py-5 bg-[#07010C]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-purple-300/70">
           <p>{copyrightText}</p>
           <p className="tabular-nums">
             {isBD

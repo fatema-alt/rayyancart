@@ -28,7 +28,7 @@ export default async function HomePage({
   const initialSearch = typeof searchParams?.search === "string" ? searchParams.search : "";
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FAF8F5] dark:bg-[#0D0A10]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#FAF7FD] dark:bg-[#120220]" />}>
       <ProductCatalogClient
         initialProducts={products}
         initialBootstrap={bootstrap}

@@ -170,7 +170,7 @@ export default async function RootLayout({
           </>
         )}
       </head>
-      <body className="min-h-screen flex flex-col justify-between antialiased selection:bg-amber-200/30 selection:text-stone-900 dark:selection:bg-amber-400/20 dark:selection:text-amber-200 bg-[#FAF8F5] text-stone-900 dark:bg-[#0D0A10] dark:text-stone-100 pb-16 md:pb-0 transition-colors duration-200">
+      <body className="min-h-screen flex flex-col justify-between antialiased selection:bg-purple-700 selection:text-amber-200 bg-[#FAF7FD] text-slate-900 dark:bg-[#120220] dark:text-slate-100 pb-16 md:pb-0 transition-colors duration-200">
         <ThemeProvider>
           <StoreConfigProvider initialConfig={bootstrap}>
             {gtmId && (

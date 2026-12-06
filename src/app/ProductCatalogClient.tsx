@@ -259,9 +259,9 @@ export default function ProductCatalogClient({
     return (
       <section
         key="hero"
-        className="relative w-full min-h-[84svh] lg:min-h-[calc(100svh-98px)] flex flex-col justify-between overflow-hidden bg-[#0D0A10] text-stone-100"
+        className="relative w-full min-h-[84svh] lg:min-h-[calc(100svh-98px)] flex flex-col justify-between overflow-hidden bg-[#120220] text-white"
       >
-        {/* Full-bleed Background Editorial Visual */}
+        {/* Full-bleed Background Editorial Visual with Royal Purple Atmospheric Scrim */}
         <div className="absolute inset-0">
           <StoreImage
             key={heroImageSrc}
@@ -272,8 +272,8 @@ export default function ProductCatalogClient({
             sizes="100vw"
             className="object-cover object-center transition-opacity duration-700"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0A10]/92 via-[#0D0A10]/68 to-[#0D0A10]/25" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D0A10]/90 via-transparent to-[#0D0A10]/35" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#120220]/95 via-[#240046]/72 to-[#120220]/30" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#120220]/90 via-transparent to-[#120220]/40" />
         </div>
 
         {/* Center Hero Copy */}
@@ -282,27 +282,27 @@ export default function ProductCatalogClient({
             <div className="max-w-2xl space-y-6">
               {eyebrowText && (
                 <div className="flex items-center gap-3">
-                  <span className="w-6 h-px bg-[#E5A93C]" />
-                  <span className="text-xs sm:text-sm font-medium text-[#E5A93C] tracking-wide">
+                  <span className="w-6 h-px bg-amber-400" />
+                  <span className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
                     {eyebrowText}
                   </span>
                 </div>
               )}
 
-              <h1 className="font-display text-4xl sm:text-6xl lg:text-[4.25rem] font-normal tracking-[-0.02em] leading-[1.06] text-stone-50">
+              <h1 className="font-display text-4xl sm:text-6xl lg:text-[4.25rem] font-normal tracking-[-0.02em] leading-[1.06] text-white">
                 {headlinePrefix}{" "}
-                {headlineEmphasis && <span className="text-[#E5A93C]">{headlineEmphasis}</span>}{" "}
+                {headlineEmphasis && <span className="text-amber-300">{headlineEmphasis}</span>}{" "}
                 {headlineSuffix}
               </h1>
 
-              <p className="text-base sm:text-lg text-stone-200/90 max-w-xl leading-relaxed font-normal">
+              <p className="text-base sm:text-lg text-purple-100/90 max-w-xl leading-relaxed font-normal">
                 {subtitleText}
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-3.5">
                 <Link
                   href={activeSlide?.ctaLink || "#catalogue"}
-                  className="h-12 px-7 rounded-lg bg-[#E5A93C] hover:bg-[#EEB854] text-stone-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors active:scale-[0.98]"
+                  className="h-12 px-7 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors active:scale-[0.98]"
                 >
                   <span>{primaryCtaText}</span>
                   <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
@@ -310,7 +310,7 @@ export default function ProductCatalogClient({
 
                 <Link
                   href="#categories"
-                  className="h-12 px-6 rounded-lg border border-white/25 bg-white/5 hover:bg-white/15 text-stone-100 font-medium text-sm inline-flex items-center gap-2 backdrop-blur-xs transition-colors"
+                  className="h-12 px-6 rounded-xl border border-purple-300/30 bg-[#240046]/50 hover:bg-[#240046]/80 text-white font-medium text-sm inline-flex items-center gap-2 backdrop-blur-xs transition-colors"
                 >
                   <span>{isBD ? "সব ক্যাটাগরি" : "Browse Categories"}</span>
                 </Link>
@@ -320,17 +320,17 @@ export default function ProductCatalogClient({
         </div>
 
         {/* Bottom Editorial Strip */}
-        <div className="relative z-10 border-t border-white/10 bg-[#0D0A10]/45 backdrop-blur-xs">
+        <div className="relative z-10 border-t border-purple-500/25 bg-[#120220]/55 backdrop-blur-xs">
           <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-stone-300">
-              <Truck className="w-4 h-4 text-[#E5A93C] shrink-0" strokeWidth={1.5} />
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-purple-100/90">
+              <Truck className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
               <span>{shippingNote}</span>
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-5">
               {campaignSlides.length > 1 && (
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-medium tabular-nums text-stone-300">
+                  <span className="text-xs font-medium tabular-nums text-purple-200">
                     {String(currentSlide + 1).padStart(2, "0")} / {String(campaignSlides.length).padStart(2, "0")}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -340,7 +340,7 @@ export default function ProductCatalogClient({
                         onClick={() => setCurrentSlide(idx)}
                         aria-label={`Slide ${idx + 1}`}
                         className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
-                          idx === currentSlide ? "w-6 bg-[#E5A93C]" : "w-2 bg-white/30 hover:bg-white/60"
+                          idx === currentSlide ? "w-6 bg-amber-400" : "w-2 bg-purple-300/35 hover:bg-purple-200/60"
                         }`}
                       />
                     ))}
@@ -349,14 +349,14 @@ export default function ProductCatalogClient({
                     <button
                       onClick={prevSlide}
                       aria-label="Previous slide"
-                      className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-stone-200 flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
                     </button>
                     <button
                       onClick={nextSlide}
                       aria-label="Next slide"
-                      className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-stone-200 flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
                     </button>
@@ -366,7 +366,7 @@ export default function ProductCatalogClient({
 
               <a
                 href="#categories"
-                className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-stone-300 hover:text-white transition-colors"
+                className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors"
               >
                 <span>{isBD ? "নিচে দেখুন" : "Explore"}</span>
                 <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -384,13 +384,13 @@ export default function ProductCatalogClient({
       <section key="categories" id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="text-xs font-medium text-amber-700 dark:text-[#E5A93C]">
+            <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
               {isBD ? "কালেকশনসমূহ" : "Curated Departments"}
             </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-stone-900 dark:text-stone-50 mt-1">
+            <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-slate-900 dark:text-white mt-1">
               {isBD ? "ক্যাটাগরি অনুযায়ী কেনাকাটা করুন" : "Shop by Category"}
             </h2>
-            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1.5 max-w-xl">
+            <p className="text-sm text-slate-600 dark:text-purple-200/75 mt-1.5 max-w-xl">
               {isBD
                 ? "শিশুদের প্রতিটি বয়সের প্রয়োজন অনুযায়ী সাজানো কালেকশন"
                 : "Thoughtfully organized essentials for every stage of early childhood."}
@@ -398,7 +398,7 @@ export default function ProductCatalogClient({
           </div>
           <Link
             href="/category"
-            className="text-sm font-medium text-stone-800 dark:text-stone-200 hover:text-amber-700 dark:hover:text-[#E5A93C] inline-flex items-center gap-1.5 transition-colors shrink-0"
+            className="text-sm font-medium text-purple-800 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 inline-flex items-center gap-1.5 transition-colors shrink-0"
           >
             <span>{isBD ? "সব ক্যাটাগরি দেখুন" : "View all categories"}</span>
             <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -425,9 +425,9 @@ export default function ProductCatalogClient({
               <Link
                 key={cat.id || cat.slug}
                 href={`/category/${cat.slug}`}
-                className="group bg-white dark:bg-[#16121C] rounded-2xl border border-stone-200/90 dark:border-white/10 hover:border-stone-400 dark:hover:border-white/25 overflow-hidden transition-colors duration-200 flex flex-col"
+                className="group bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200/80 dark:border-purple-500/20 hover:border-amber-500/60 dark:hover:border-amber-400/50 overflow-hidden transition-colors duration-200 flex flex-col"
               >
-                <div className="relative aspect-[4/3] bg-stone-100 dark:bg-[#1F1A27] overflow-hidden">
+                <div className="relative aspect-[4/3] bg-purple-50 dark:bg-[#140224] overflow-hidden">
                   {cat.image ? (
                     <StoreImage
                       src={cat.image}
@@ -437,7 +437,7 @@ export default function ProductCatalogClient({
                       className="object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-stone-400 text-xs">
+                    <div className="w-full h-full flex items-center justify-center text-purple-400 text-xs">
                       {catTitle}
                     </div>
                   )}
@@ -445,17 +445,17 @@ export default function ProductCatalogClient({
 
                 <div className="p-4 flex items-end justify-between gap-2 flex-1">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-medium text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-[#E5A93C] transition-colors line-clamp-2 leading-snug">
+                    <h3 className="text-sm font-medium text-slate-900 dark:text-purple-50 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
                       {catTitle}
                     </h3>
                     {count > 0 && (
-                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
+                      <p className="text-xs text-slate-500 dark:text-purple-300/70 mt-1 tabular-nums">
                         {isBD ? `${count}টি পণ্য` : `${count} ${count === 1 ? "item" : "items"}`}
                       </p>
                     )}
                   </div>
                   <ArrowUpRight
-                    className="w-4 h-4 text-stone-400 group-hover:text-stone-900 dark:group-hover:text-[#E5A93C] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-[transform,color] shrink-0"
+                    className="w-4 h-4 text-purple-400 group-hover:text-amber-600 dark:group-hover:text-amber-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-[transform,color] shrink-0"
                     strokeWidth={1.5}
                   />
                 </div>
@@ -472,19 +472,19 @@ export default function ProductCatalogClient({
     const pillars = themeConfig.trustBar?.pillars || DEFAULT_THEME_CONFIG.trustBar.pillars;
     return (
       <section key="trust" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
-        <div className="rounded-2xl bg-[#F3EFE9] dark:bg-[#16121C] border border-stone-200/80 dark:border-white/10 p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+        <div className="rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
           {pillars.map((pillar) => {
             const IconComp = ICON_MAP[pillar.icon] || ShieldCheck;
             return (
               <div key={pillar.id} className="flex flex-col items-start gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-white dark:bg-white/5 border border-stone-200/80 dark:border-white/10 flex items-center justify-center text-amber-700 dark:text-[#E5A93C]">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-[#240046] border border-purple-200/80 dark:border-purple-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400">
                   <IconComp className="w-5 h-5" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <h4 className="text-sm font-medium text-stone-900 dark:text-stone-100">
+                  <h4 className="text-sm font-medium text-slate-900 dark:text-white">
                     {pillar.title}
                   </h4>
-                  <p className="text-xs text-stone-600 dark:text-stone-400 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-purple-200/75 mt-1 leading-relaxed">
                     {pillar.subtitle}
                   </p>
                 </div>
@@ -506,19 +506,19 @@ export default function ProductCatalogClient({
             <Link
               key={idx}
               href={card.link || "/#catalogue"}
-              className="group rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#16121C] border border-stone-200/90 dark:border-white/10 hover:border-stone-400 dark:hover:border-white/25 flex items-center justify-between gap-6 transition-colors"
+              className="group rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/25 hover:border-amber-500/60 dark:hover:border-amber-400/50 flex items-center justify-between gap-6 transition-colors"
             >
               <div className="space-y-2.5 flex-1 min-w-0">
-                <span className="text-xs font-medium text-amber-700 dark:text-[#E5A93C]">
+                <span className="text-xs font-medium text-amber-600 dark:text-amber-300">
                   {card.badge}
                 </span>
-                <h3 className="font-display text-xl sm:text-2xl font-normal text-stone-900 dark:text-stone-50 group-hover:text-amber-700 dark:group-hover:text-[#E5A93C] transition-colors">
+                <h3 className="font-display text-xl sm:text-2xl font-normal text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
                   {card.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 line-clamp-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/75 line-clamp-2 leading-relaxed">
                   {card.subtitle}
                 </p>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-900 dark:text-stone-200 pt-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-800 dark:text-amber-300 pt-1">
                   <span>{card.btnText}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" strokeWidth={1.5} />
                 </span>
@@ -530,7 +530,7 @@ export default function ProductCatalogClient({
                   width={120}
                   height={120}
                   sizes="120px"
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border border-stone-200 dark:border-white/10 shrink-0"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border border-purple-200/70 dark:border-purple-500/25 shrink-0"
                 />
               )}
             </Link>
@@ -551,15 +551,15 @@ export default function ProductCatalogClient({
     return (
       <section key="catalog" id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
         {/* Section Header + Search & Sort */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-stone-200/80 dark:border-white/10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-purple-200/80 dark:border-purple-800/50">
           <div>
-            <p className="text-xs font-medium text-amber-700 dark:text-[#E5A93C]">
+            <p className="text-xs font-medium text-purple-700 dark:text-amber-400">
               {isBD ? "সম্পূর্ণ ক্যাটালগ" : "The Collection"}
             </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-stone-900 dark:text-stone-50 mt-1">
+            <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-slate-900 dark:text-white mt-1">
               {catalogTitle}
             </h2>
-            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1.5 max-w-xl">
+            <p className="text-sm text-slate-600 dark:text-purple-200/75 mt-1.5 max-w-xl">
               {catalogSubtitle}
             </p>
           </div>
@@ -571,16 +571,16 @@ export default function ProductCatalogClient({
                 placeholder={isBD ? "পণ্য খুঁজুন" : "Search products"}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-10 pl-9 pr-8 rounded-lg bg-white dark:bg-[#16121C] border border-stone-200 dark:border-white/10 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:border-stone-400 dark:focus:border-white/25 transition-colors"
+                className="w-full h-10 pl-9 pr-8 rounded-xl bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-sm text-slate-900 dark:text-white placeholder-purple-400/70 dark:placeholder-purple-300/50 focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
               />
               <Search
-                className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-3 pointer-events-none"
+                className="w-4 h-4 text-purple-400 dark:text-purple-300/70 absolute left-3 top-3 pointer-events-none"
                 strokeWidth={1.5}
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-3 text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors"
+                  className="absolute right-2.5 top-3 text-purple-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                   title="Clear search"
                 >
                   <X className="w-4 h-4" strokeWidth={1.5} />
@@ -588,18 +588,18 @@ export default function ProductCatalogClient({
               )}
             </div>
 
-            <div className="h-10 flex items-center gap-2 bg-white dark:bg-[#16121C] border border-stone-200 dark:border-white/10 rounded-lg px-3 text-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-stone-400" strokeWidth={1.5} />
+            <div className="h-10 flex items-center gap-2 bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 rounded-xl px-3 text-xs">
+              <ArrowUpDown className="w-3.5 h-3.5 text-amber-500" strokeWidth={1.5} />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-transparent text-xs font-medium text-stone-800 dark:text-stone-100 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-medium text-slate-900 dark:text-white focus:outline-none cursor-pointer"
               >
-                <option value="featured" className="bg-white dark:bg-[#16121C]">{t.category.sortFeatured}</option>
-                <option value="newest" className="bg-white dark:bg-[#16121C]">{isBD ? "সর্বশেষ পণ্য" : "Newest First"}</option>
-                <option value="price-asc" className="bg-white dark:bg-[#16121C]">{t.category.sortLowHigh}</option>
-                <option value="price-desc" className="bg-white dark:bg-[#16121C]">{t.category.sortHighLow}</option>
-                <option value="rating" className="bg-white dark:bg-[#16121C]">{isBD ? "সেরা রেটিং" : "Top Rated"}</option>
+                <option value="featured" className="bg-white dark:bg-[#1A032F]">{t.category.sortFeatured}</option>
+                <option value="newest" className="bg-white dark:bg-[#1A032F]">{isBD ? "সর্বশেষ পণ্য" : "Newest First"}</option>
+                <option value="price-asc" className="bg-white dark:bg-[#1A032F]">{t.category.sortLowHigh}</option>
+                <option value="price-desc" className="bg-white dark:bg-[#1A032F]">{t.category.sortHighLow}</option>
+                <option value="rating" className="bg-white dark:bg-[#1A032F]">{isBD ? "সেরা রেটিং" : "Top Rated"}</option>
               </select>
             </div>
           </div>
@@ -613,10 +613,10 @@ export default function ProductCatalogClient({
                 setSelectedCategory("all");
                 setShowAllProducts(false);
               }}
-              className={`h-9 px-4 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`h-9 px-4 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === "all"
-                  ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
-                  : "bg-white dark:bg-[#16121C] border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5"
+                  ? "bg-amber-400 text-slate-950 font-semibold"
+                  : "bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-purple-900 dark:text-purple-200 hover:border-amber-400/60"
               }`}
             >
               {t.catalog.allProducts}
@@ -626,10 +626,10 @@ export default function ProductCatalogClient({
               <button
                 key={cat.slug}
                 onClick={() => setSelectedCategory(cat.slug)}
-                className={`h-9 px-4 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`h-9 px-4 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   selectedCategory === cat.slug
-                    ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
-                    : "bg-white dark:bg-[#16121C] border border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5"
+                    ? "bg-amber-400 text-slate-950 font-semibold"
+                    : "bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-purple-900 dark:text-purple-200 hover:border-amber-400/60"
                 }`}
               >
                 {isBD && cat.nameBn ? cat.nameBn : cat.name}
@@ -637,17 +637,17 @@ export default function ProductCatalogClient({
             ))}
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-stone-600 dark:text-stone-400 shrink-0">
+          <div className="flex items-center gap-4 text-xs text-purple-800 dark:text-purple-300 shrink-0">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => setInStockOnly(e.target.checked)}
-                className="w-3.5 h-3.5 rounded border-stone-300 dark:border-white/20 accent-stone-900 dark:accent-[#E5A93C]"
+                className="w-3.5 h-3.5 rounded border-purple-300 dark:border-purple-500/40 accent-amber-400"
               />
               <span>{isBD ? "শুধু স্টকে আছে" : "In stock only"}</span>
             </label>
-            <span className="tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="tabular-nums text-purple-700/80 dark:text-purple-300/80">
               {filteredProducts.length} {isBD ? "টি পণ্য" : filteredProducts.length === 1 ? "item" : "items"}
             </span>
           </div>
@@ -655,19 +655,19 @@ export default function ProductCatalogClient({
 
         {/* Active Search Banner */}
         {searchQuery.trim() && (
-          <div className="mb-6 px-4 py-3 rounded-xl bg-white dark:bg-[#16121C] border border-stone-200 dark:border-white/10 flex items-center justify-between text-xs">
+          <div className="mb-6 px-4 py-3 rounded-xl bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-amber-400/35 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-stone-500 dark:text-stone-400">{t.catalog.searchFor}</span>
-              <span className="font-medium text-stone-900 dark:text-stone-100 bg-stone-100 dark:bg-white/10 px-2.5 py-1 rounded-md">
+              <span className="text-purple-800 dark:text-purple-200">{t.catalog.searchFor}</span>
+              <span className="font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-400/15 px-2.5 py-1 rounded-md">
                 &ldquo;{searchQuery}&rdquo;
               </span>
-              <span className="text-stone-500 dark:text-stone-400 tabular-nums">
+              <span className="text-purple-700/80 dark:text-purple-300/80 tabular-nums">
                 ({filteredProducts.length} {t.catalog.pieces})
               </span>
             </div>
             <button
               onClick={() => setSearchQuery("")}
-              className="text-xs font-medium text-amber-700 dark:text-[#E5A93C] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-medium text-amber-600 dark:text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>{t.catalog.clearSearch}</span>
               <X className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -677,16 +677,16 @@ export default function ProductCatalogClient({
 
         {/* Product Grid */}
         {filteredProducts.length === 0 ? (
-          <div className="text-center py-20 bg-white dark:bg-[#16121C] rounded-2xl border border-stone-200/80 dark:border-white/10 p-8 space-y-3">
-            <p className="text-base font-medium text-stone-900 dark:text-stone-100">{t.catalog.noProducts}</p>
-            <p className="text-sm text-stone-500 dark:text-stone-400">{t.catalog.noProductsDesc}</p>
+          <div className="text-center py-20 bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200/80 dark:border-purple-500/20 p-8 space-y-3">
+            <p className="text-base font-medium text-slate-900 dark:text-white">{t.catalog.noProducts}</p>
+            <p className="text-sm text-purple-700/80 dark:text-purple-300/75">{t.catalog.noProductsDesc}</p>
             <button
               onClick={() => {
                 setSelectedCategory("all");
                 setSearchQuery("");
                 setInStockOnly(false);
               }}
-              className="mt-2 h-10 px-5 rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer"
+              className="mt-2 h-10 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
             >
               {t.catalog.browseAll}
             </button>
@@ -718,10 +718,10 @@ export default function ProductCatalogClient({
                   <Link
                     key={p.id}
                     href={`/product/${p.slug}`}
-                    className="group bg-white dark:bg-[#16121C] rounded-2xl border border-stone-200/80 dark:border-white/10 hover:border-stone-300 dark:hover:border-white/25 overflow-hidden transition-colors duration-200 flex flex-col"
+                    className="group bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200/80 dark:border-purple-500/20 hover:border-amber-500/60 dark:hover:border-amber-400/50 overflow-hidden transition-colors duration-200 flex flex-col"
                   >
                     {/* Studio Image Frame */}
-                    <div className="relative aspect-[4/5] bg-[#F3EFEA] dark:bg-[#1D1824] overflow-hidden">
+                    <div className="relative aspect-[4/5] bg-purple-50/70 dark:bg-[#140224] overflow-hidden">
                       <StoreImage
                         src={image}
                         alt={p.name}
@@ -731,14 +731,14 @@ export default function ProductCatalogClient({
                       />
 
                       {themeConfig.productCatalog?.showDiscountBadge && discountPct > 0 && !isOutOfStock && (
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-stone-900/85 text-white dark:bg-[#E5A93C] dark:text-stone-950 text-[11px] font-medium tabular-nums">
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#240046]/90 text-amber-300 border border-amber-400/30 text-[11px] font-medium tabular-nums">
                           -{discountPct}%
                         </span>
                       )}
 
                       {isOutOfStock && (
-                        <div className="absolute inset-0 bg-stone-950/60 backdrop-blur-[1px] flex items-center justify-center">
-                          <span className="px-3 py-1.5 rounded-md bg-white/90 text-stone-900 text-xs font-medium">
+                        <div className="absolute inset-0 bg-[#120220]/65 backdrop-blur-[1px] flex items-center justify-center">
+                          <span className="px-3 py-1.5 rounded-md bg-white/90 text-slate-900 text-xs font-medium">
                             {isBD ? "স্টক শেষ" : "Sold Out"}
                           </span>
                         </div>
@@ -747,31 +747,31 @@ export default function ProductCatalogClient({
 
                     {/* Sophisticated Card Body */}
                     <div className="p-4 flex flex-col flex-1">
-                      <div className="flex items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
+                      <div className="flex items-center justify-between gap-2 text-xs text-purple-700/75 dark:text-purple-300/75">
                         <span className="truncate capitalize">{categoryLabel}</span>
                         {reviewCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 tabular-nums text-stone-700 dark:text-stone-300 shrink-0">
-                            <Star className="w-3.5 h-3.5 fill-[#E5A93C] text-[#E5A93C]" />
+                          <span className="inline-flex items-center gap-1 tabular-nums text-slate-700 dark:text-amber-300 shrink-0">
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                             <span>{ratingAvg.toFixed(1)}</span>
                           </span>
                         ) : themeConfig.productCatalog?.showStockBadge && !isOutOfStock && p.stock <= 10 ? (
-                          <span className="text-[11px] text-amber-700 dark:text-[#E5A93C] shrink-0 tabular-nums">
+                          <span className="text-[11px] text-amber-600 dark:text-amber-300 shrink-0 tabular-nums">
                             {isBD ? `মাত্র ${p.stock}টি` : `${p.stock} left`}
                           </span>
                         ) : null}
                       </div>
 
-                      <h3 className="mt-1.5 text-sm font-medium text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-[#E5A93C] transition-colors line-clamp-2 leading-snug">
+                      <h3 className="mt-1.5 text-sm font-medium text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
                         {isBD ? p.name : p.nameBn || p.name}
                       </h3>
 
                       <div className="mt-auto pt-4 flex items-center justify-between gap-2">
                         <div className="flex items-baseline gap-2 flex-wrap min-w-0 tabular-nums">
-                          <span className="text-base font-semibold text-stone-900 dark:text-stone-50 leading-none">
+                          <span className="text-base font-semibold text-slate-900 dark:text-amber-300 leading-none">
                             {format(p.price)}
                           </span>
                           {p.compareAtPrice && p.compareAtPrice > p.price && (
-                            <span className="text-xs text-stone-400 dark:text-stone-500 line-through leading-none">
+                            <span className="text-xs text-slate-400 dark:text-purple-400/60 line-through leading-none">
                               {format(p.compareAtPrice)}
                             </span>
                           )}
@@ -780,10 +780,10 @@ export default function ProductCatalogClient({
                         <button
                           onClick={(e) => handleQuickAdd(e, p)}
                           disabled={isOutOfStock}
-                          className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] ${
+                          className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] ${
                             isJustAdded
                               ? "bg-emerald-600 text-white"
-                              : "bg-stone-100 hover:bg-stone-900 text-stone-900 hover:text-white dark:bg-white/10 dark:hover:bg-[#E5A93C] dark:text-stone-100 dark:hover:text-stone-950"
+                              : "bg-purple-100 hover:bg-[#240046] text-[#240046] hover:text-amber-300 dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
                           }`}
                           title={themeConfig.productCatalog?.quickBuyBtnText || t.catalog.quickBuy}
                         >
@@ -813,7 +813,7 @@ export default function ProductCatalogClient({
                 <button
                   type="button"
                   onClick={() => setShowAllProducts(true)}
-                  className="h-11 px-7 rounded-lg border border-stone-300 dark:border-white/15 bg-white dark:bg-[#16121C] hover:bg-stone-100 dark:hover:bg-white/5 text-stone-900 dark:text-stone-100 text-sm font-medium transition-colors cursor-pointer"
+                  className="h-11 px-7 rounded-xl border border-purple-300 dark:border-purple-500/35 bg-white dark:bg-[#1A032F] hover:border-amber-400 text-slate-900 dark:text-amber-300 text-sm font-medium transition-colors cursor-pointer"
                 >
                   {isBD
                     ? `আরও পণ্য দেখুন (মোট ${filteredProducts.length}টি)`
@@ -831,10 +831,10 @@ export default function ProductCatalogClient({
   const hasCatalogInLayout = layoutSections.some((s) => s.id === "catalog" && s.enabled !== false);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#0D0A10] text-stone-900 dark:text-stone-100 pb-24 sm:pb-20 transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF7FD] dark:bg-[#120220] text-slate-900 dark:text-slate-100 pb-24 sm:pb-20 transition-colors duration-200">
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-stone-900 dark:bg-[#1F1A27] text-stone-100 text-xs font-medium px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border border-white/10">
-          <span className="w-2 h-2 rounded-full bg-[#E5A93C] shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 bg-[#240046] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-purple-500/35">
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -843,11 +843,11 @@ export default function ProductCatalogClient({
       <div className="hidden sm:flex fixed right-4 bottom-6 z-30 flex-col gap-2.5">
         <button
           onClick={openCartDrawer}
-          className="h-11 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-[#1F1A27] dark:hover:bg-[#2A2334] text-stone-100 shadow-lg border border-white/10 flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer"
+          className="h-11 px-4 rounded-xl bg-[#240046] hover:bg-[#33085A] text-white shadow-lg border border-purple-500/35 flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer"
           title="Shopping Bag"
         >
-          <ShoppingBag className="w-4 h-4 text-[#E5A93C]" strokeWidth={1.5} />
-          <span className="tabular-nums">{totalCount}</span>
+          <ShoppingBag className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
+          <span className="tabular-nums text-amber-300">{totalCount}</span>
         </button>
 
         {showWhatsAppFloat && (

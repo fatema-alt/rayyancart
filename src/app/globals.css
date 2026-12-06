@@ -32,14 +32,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #120220;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.35);
+  background: #4C1D95;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 113, 108, 0.55);
+  background: #6D28D9;
 }
 
 /* ==================================================== */

@@ -13,6 +13,37 @@ interface RayyanLogoProps {
   className?: string;
 }
 
+export function splitBrandTitle(
+  name: string,
+  highlight?: string | null
+): { base: string; accent: string } {
+  const cleanName = (name || "RayyanCart").trim();
+  const cleanHighlight = (highlight || "").trim();
+
+  if (!cleanHighlight) {
+    if (cleanName.toLowerCase().endsWith("cart") && cleanName.length > 4) {
+      return {
+        base: cleanName.slice(0, -4),
+        accent: cleanName.slice(-4),
+      };
+    }
+    return { base: cleanName, accent: "" };
+  }
+
+  if (cleanName.toLowerCase().endsWith(cleanHighlight.toLowerCase())) {
+    const idx = cleanName.length - cleanHighlight.length;
+    if (idx > 0) {
+      return {
+        base: cleanName.slice(0, idx).trim(),
+        accent: cleanName.slice(idx),
+      };
+    }
+    return { base: cleanName, accent: "" };
+  }
+
+  return { base: cleanName, accent: cleanHighlight };
+}
+
 export function RayyanCartIcon({
   className = "w-6 h-6",
   sparkleColor = "#FBBF24",
@@ -73,8 +104,10 @@ export default function RayyanLogo({
   const { t } = useTranslation();
   const { config } = useStoreConfig();
 
-  const brandName = config?.brand?.name || siteConfig.brand.name;
-  const nameHighlight = config?.brand?.nameHighlight ?? siteConfig.brand.nameHighlight;
+  const rawBrandName = config?.brand?.name || siteConfig.brand.name;
+  const rawHighlight = config?.brand?.nameHighlight ?? siteConfig.brand.nameHighlight;
+  const { base, accent } = splitBrandTitle(rawBrandName, rawHighlight);
+
   const logoImage = config?.brand?.logoImage || siteConfig.brand.logoImage;
   const currentTagline = config?.brand?.tagline || t?.navbar?.tagline || siteConfig.brand.tagline;
 
@@ -83,7 +116,7 @@ export default function RayyanLogo({
   const iconSvgSize = size === "sm" ? "w-4 h-4" : size === "lg" ? "w-7 h-7" : "w-5 h-5";
   const textTitleSize =
     size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-xl sm:text-2xl";
-  const taglineSize = size === "sm" ? "text-[8px]" : size === "lg" ? "text-[10px]" : "text-[9px]";
+  const taglineSize = size === "sm" ? "text-[9px]" : size === "lg" ? "text-[11px]" : "text-[10px]";
 
   return (
     <div className={`flex items-center gap-2.5 group select-none ${className}`}>
@@ -91,7 +124,7 @@ export default function RayyanLogo({
         <div className="relative h-10 w-auto">
           <Image
             src={logoImage}
-            alt={brandName}
+            alt={rawBrandName}
             width={140}
             height={40}
             className="h-9 w-auto object-contain"
@@ -102,35 +135,30 @@ export default function RayyanLogo({
           <div
             className={`${iconBoxSize} flex items-center justify-center transition-colors duration-150 ${
               isDark
-                ? "bg-white/10 border border-white/15 text-stone-100"
-                : "bg-stone-900 border border-stone-900 text-stone-50"
+                ? "bg-[#240046] border border-amber-400/35 text-white"
+                : "bg-[#240046] border border-[#240046] text-white"
             }`}
           >
-            <RayyanCartIcon
-              className={iconSvgSize}
-              sparkleColor={isDark ? "#E5A93C" : "#D97706"}
-              wheelColor={isDark ? "#E5A93C" : "#F5F2EC"}
-              wheelBorder={isDark ? "#E5A93C" : "#D97706"}
-            />
+            <RayyanCartIcon className={iconSvgSize} />
           </div>
 
           <div className="text-left leading-none">
             <div
               className={`${textTitleSize} font-semibold tracking-tight flex items-center leading-none ${
-                isDark ? "text-stone-100" : "text-stone-900"
+                isDark ? "text-white" : "text-[#240046]"
               }`}
             >
-              <span className="tracking-tight">{brandName}</span>
-              {nameHighlight && (
-                <span className={`ml-1 font-semibold ${isDark ? "text-[#E5A93C]" : "text-amber-700"}`}>
-                  {nameHighlight}
+              <span>{base}</span>
+              {accent && (
+                <span className={`font-semibold ${isDark ? "text-amber-400" : "text-amber-600"}`}>
+                  {accent}
                 </span>
               )}
             </div>
             {showTagline && currentTagline && (
               <div
-                className={`${taglineSize} font-medium tracking-normal mt-1 ${
-                  isDark ? "text-stone-400" : "text-stone-500"
+                className={`${taglineSize} font-medium mt-1 ${
+                  isDark ? "text-purple-200/70" : "text-purple-800/70"
                 }`}
               >
                 {currentTagline}
