@@ -1108,6 +1108,19 @@ export default function AdminDashboardClient({
                 <span>Storefront Customizer</span>
               </div>
               <div className="space-y-1">
+                <Link
+                  href="/admin/builder"
+                  className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl transition bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-extrabold shadow-lg hover:brightness-105"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Layers className="w-4 h-4 text-slate-950" />
+                    <span>Visual Page Builder</span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-slate-950 text-amber-300">
+                    Studio
+                  </span>
+                </Link>
+
                 <button
                   onClick={() => {
                     setActiveMenu("theme-studio");
@@ -1124,7 +1137,7 @@ export default function AdminDashboardClient({
                     <span>Theme Studio</span>
                   </div>
                   <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950">
-                    Active
+                    Settings
                   </span>
                 </button>
 

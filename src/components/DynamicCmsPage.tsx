@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getPublicStorefrontBootstrap } from "@/lib/settingsStore";
 import { getDefaultCmsDocument, CmsSectionBlock } from "@/lib/cmsDefaults";
+import { parsePageDocument } from "@/lib/pageBuilder";
+import PageBlockRenderer from "@/components/PageBlockRenderer";
 import { ShieldCheck, ArrowRight } from "lucide-react";
 
 export async function renderDynamicCmsPage(slug: string) {
@@ -17,6 +19,39 @@ export async function renderDynamicCmsPage(slug: string) {
   const fallback = getDefaultCmsDocument(slug, bootstrap);
   if ((!dbPage || !dbPage.isPublished) && !fallback) {
     return null;
+  }
+
+  // Check if page uses the v2 Visual Page Builder document
+  const builderDoc = parsePageDocument(dbPage?.content);
+  if (builderDoc && builderDoc.blocks.length > 0) {
+    const needsProducts = builderDoc.blocks.some(
+      (b) => b.visible && (b.type === "catalog" || b.type === "categories")
+    );
+    let products: any[] = [];
+    if (needsProducts) {
+      try {
+        products = await prisma.product.findMany({
+          where: { status: "ACTIVE" },
+          orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+          take: 60,
+        });
+      } catch {}
+    }
+
+    return (
+      <div className="min-h-screen bg-[#FAF7FD] dark:bg-[#120220] text-slate-900 dark:text-slate-100 pb-20 transition-colors duration-200">
+        {builderDoc.blocks.map((block) => (
+          <PageBlockRenderer
+            key={block.id}
+            block={block}
+            products={products}
+            categories={bootstrap.categories}
+            whatsappNumber={bootstrap.contact.whatsapp}
+            advanceDhaka={bootstrap.pricing.advanceDhaka}
+          />
+        ))}
+      </div>
+    );
   }
 
   const badge = dbPage?.badge || fallback?.badge || bootstrap.brand.name;
@@ -43,11 +78,11 @@ export async function renderDynamicCmsPage(slug: string) {
     <div className="min-h-screen bg-[#FAF7FD] dark:bg-[#120220] text-slate-900 dark:text-slate-100 py-14 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-10">
         <div className="border-b border-purple-200 dark:border-purple-900/40 pb-8 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-100 dark:bg-purple-900/60 text-amber-700 dark:text-amber-300 text-xs font-black border border-purple-300 dark:border-purple-500/40">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-100 dark:bg-purple-900/60 text-amber-700 dark:text-amber-300 text-xs font-medium border border-purple-300 dark:border-purple-500/40">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
             <span>{badge}</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{title}</h1>
+          <h1 className="font-display text-3xl sm:text-4xl font-normal tracking-tight">{title}</h1>
           {subtitle && (
             <p className="text-sm text-purple-800/80 dark:text-purple-200/90 leading-relaxed">
               {subtitle}
@@ -83,7 +118,7 @@ export async function renderDynamicCmsPage(slug: string) {
             href={`https://wa.me/${bootstrap.contact.whatsapp}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 text-xs font-black hover:brightness-110 shadow-lg transition inline-flex items-center gap-1.5"
+            className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-semibold transition inline-flex items-center gap-1.5"
           >
             <span>WhatsApp Support</span>
             <ArrowRight className="w-3.5 h-3.5" />

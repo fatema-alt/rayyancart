@@ -4,6 +4,7 @@ import { siteConfig } from "@/config/siteConfig";
 import { DEFAULT_CATEGORIES, parseCategories, StoreCategory } from "@/lib/categoriesStore";
 import { DEFAULT_THEME_CONFIG, parseThemeConfig, StorefrontThemeConfig } from "@/lib/themeConfig";
 import { COUNTRY_LIST, CountryConfig } from "@/lib/currencyStore";
+import { parsePageDocument, type PageDocument } from "@/lib/pageBuilder";
 
 export const STOREFRONT_CACHE_TAG = "storefront-config";
 
@@ -37,6 +38,7 @@ export const PUBLIC_SETTING_KEYS = new Set<string>([
   "social_youtube",
   "store_categories",
   "storefront_theme_config",
+  "page_builder_home",
   "advance_charge_dhaka",
   "advance_charge_outside",
   "full_payment_discount_pct",
@@ -115,6 +117,7 @@ export interface PublicNavigationItem {
 export interface PublicStorefrontBootstrap {
   settings: Record<string, string>;
   themeConfig: StorefrontThemeConfig;
+  homePageDocument: PageDocument | null;
   categories: StoreCategory[];
   currencies: CountryConfig[];
   shippingZones: PublicShippingZone[];
@@ -277,6 +280,7 @@ export async function getPublicStorefrontBootstrap(): Promise<PublicStorefrontBo
   }
 
   const themeConfig = parseThemeConfig(settingsMap["storefront_theme_config"]);
+  const homePageDocument = parsePageDocument(settingsMap["page_builder_home"]);
 
   // Categories: prefer normalized Category table, fallback to store_categories setting, then DEFAULT_CATEGORIES
   let categories: StoreCategory[] = [];
@@ -360,6 +364,7 @@ export async function getPublicStorefrontBootstrap(): Promise<PublicStorefrontBo
   return {
     settings: settingsMap,
     themeConfig,
+    homePageDocument,
     categories,
     currencies,
     shippingZones,

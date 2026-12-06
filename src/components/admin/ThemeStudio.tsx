@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   StorefrontThemeConfig,
   DEFAULT_THEME_CONFIG,
@@ -314,14 +315,23 @@ export default function ThemeStudio({
                 মাউস বা বাটন দিয়ে সেকশনের অবস্থান (Order) উপরে-নিচে পরিবর্তন করুন এবং প্রয়োজনে অন/অফ করুন।
               </p>
             </div>
-            <button
-              onClick={() => onSave(config)}
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-2 self-start sm:self-auto"
-            >
-              <Save className="w-4 h-4" />
-              <span>Save Layout</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/admin/builder"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
+              >
+                <Layers className="w-4 h-4" />
+                <span>Open Full Drag & Drop Studio</span>
+              </Link>
+              <button
+                onClick={() => onSave(config)}
+                disabled={saving}
+                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-2 self-start sm:self-auto"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save Layout</span>
+              </button>
+            </div>
           </div>
 
           {/* Sections List */}
