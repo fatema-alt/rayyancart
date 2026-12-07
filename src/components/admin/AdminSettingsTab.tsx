@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { Check, CheckCircle, Globe, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, CheckCircle, Globe, Sparkles, Layers, Plus, ExternalLink, AlertCircle } from "lucide-react";
 import { parseThemeConfig, StorefrontThemeConfig } from "@/lib/themeConfig";
 
 const ThemeStudio = dynamic(() => import("@/components/admin/ThemeStudio"), {
@@ -60,8 +61,14 @@ export default function AdminSettingsTab({
 }) {
   const [couponsList, setCouponsList] = useState<any[]>(initialCoupons || []);
   const [shippingZones, setShippingZones] = useState<any[]>(initialShippingZones || []);
-  const [cmsPages, setCmsPages] = useState<any[]>(initialCmsPages || []);
+  const [cmsPages] = useState<any[]>(initialCmsPages || []);
   const [navItems, setNavItems] = useState<any[]>(initialNavItems || []);
+  const [inlineError, setInlineError] = useState("");
+
+  const showError = (msg: string) => {
+    setInlineError(msg);
+    setTimeout(() => setInlineError(""), 4000);
+  };
 
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponType, setNewCouponType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
@@ -72,11 +79,6 @@ export default function AdminSettingsTab({
   const [newZoneName, setNewZoneName] = useState("");
   const [newZoneFee, setNewZoneFee] = useState("70");
   const [newZoneDays, setNewZoneDays] = useState("24-48 Hours");
-
-  const [cmsSlugInput, setCmsSlugInput] = useState("about");
-  const [cmsTitleInput, setCmsTitleInput] = useState("");
-  const [cmsSubtitleInput, setCmsSubtitleInput] = useState("");
-  const [cmsContentInput, setCmsContentInput] = useState("");
 
   const [navLocationInput, setNavLocationInput] = useState("HEADER");
   const [navLabelInput, setNavLabelInput] = useState("");
@@ -98,14 +100,20 @@ export default function AdminSettingsTab({
     if (res.ok && data.coupon) {
       setCouponsList([data.coupon, ...couponsList]);
       setNewCouponCode("");
+      onSuccessToast(`Coupon ${data.coupon.code} created!`);
     } else {
-      alert(data.error || "Failed to create coupon");
+      showError(data.error || "Failed to create coupon");
     }
   };
 
   const handleDeleteCoupon = async (id: string) => {
     const res = await fetch(`/api/admin/coupons?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) setCouponsList((prev) => prev.filter((c) => c.id !== id));
+    if (res.ok) {
+      setCouponsList((prev) => prev.filter((c) => c.id !== id));
+      onSuccessToast("Coupon deleted.");
+    } else {
+      showError("Failed to delete coupon");
+    }
   };
 
   const handleSaveShippingZone = async (e: React.FormEvent) => {
@@ -130,34 +138,19 @@ export default function AdminSettingsTab({
       });
       setNewZoneCode("");
       setNewZoneName("");
+      onSuccessToast(`Shipping zone ${data.zone.code} saved!`);
+    } else {
+      showError(data.error || "Failed to save shipping zone");
     }
   };
 
   const handleDeleteShippingZone = async (id: string) => {
     const res = await fetch(`/api/admin/shipping?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) setShippingZones((prev) => prev.filter((z) => z.id !== id));
-  };
-
-  const handleSaveCmsPage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/admin/cms", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        slug: cmsSlugInput,
-        title: cmsTitleInput,
-        subtitle: cmsSubtitleInput,
-        content: cmsContentInput,
-        isPublished: true,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok && data.page) {
-      setCmsPages((prev) => {
-        const exists = prev.some((p) => p.id === data.page.id);
-        return exists ? prev.map((p) => (p.id === data.page.id ? data.page : p)) : [...prev, data.page];
-      });
-      onSuccessToast("CMS Page saved successfully!");
+    if (res.ok) {
+      setShippingZones((prev) => prev.filter((z) => z.id !== id));
+      onSuccessToast("Shipping zone removed.");
+    } else {
+      showError("Failed to remove shipping zone");
     }
   };
 
@@ -178,12 +171,20 @@ export default function AdminSettingsTab({
       setNavItems([...navItems, data.navItem]);
       setNavLabelInput("");
       setNavHrefInput("");
+      onSuccessToast("Navigation link added!");
+    } else {
+      showError(data.error || "Failed to add navigation link");
     }
   };
 
   const handleDeleteNavItem = async (id: string) => {
     const res = await fetch(`/api/admin/cms?kind=navigation&id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) setNavItems((prev) => prev.filter((n) => n.id !== id));
+    if (res.ok) {
+      setNavItems((prev) => prev.filter((n) => n.id !== id));
+      onSuccessToast("Navigation link removed.");
+    } else {
+      showError("Failed to remove navigation link");
+    }
   };
 
   return (
@@ -210,6 +211,13 @@ export default function AdminSettingsTab({
         <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold flex items-center gap-2">
           <CheckCircle className="w-4 h-4" />
           <span>{saveSuccessMsg}</span>
+        </div>
+      )}
+
+      {inlineError && (
+        <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{inlineError}</span>
         </div>
       )}
 
@@ -497,62 +505,51 @@ export default function AdminSettingsTab({
 
       {settingsTab === "cms" && (
         <div className={`p-6 rounded-xl border space-y-6 ${isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200"}`}>
-          <div className="space-y-3">
-            <h3 className="font-bold text-sm">Dynamic CMS Pages (about, shipping, returns, privacy, terms, or custom /pages/[slug])</h3>
-            <form onSubmit={handleSaveCmsPage} className="space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="Slug (e.g. about, shipping, faq)"
-                  value={cmsSlugInput}
-                  onChange={(e) => setCmsSlugInput(e.target.value.toLowerCase())}
-                  className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Page Title"
-                  value={cmsTitleInput}
-                  onChange={(e) => setCmsTitleInput(e.target.value)}
-                  className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-                />
-                <input
-                  type="text"
-                  placeholder="Subtitle"
-                  value={cmsSubtitleInput}
-                  onChange={(e) => setCmsSubtitleInput(e.target.value)}
-                  className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-                />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm">Store &amp; Landing Pages (Managed in Visual Page Builder)</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  All storefront, policy, and landing pages use Visual Page Builder blocks so layouts stay safe and never break from raw text edits.
+                </p>
               </div>
-              <textarea
-                rows={4}
-                required
-                placeholder="Page content (plain text or JSON array of {heading, body} sections)"
-                value={cmsContentInput}
-                onChange={(e) => setCmsContentInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-              />
-              <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-bold">
-                Save CMS Page
-              </button>
-            </form>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/admin/builder?new=1"
+                  className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add New Page</span>
+                </Link>
+                <Link
+                  href="/admin/builder"
+                  className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center gap-1.5 transition"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Open Visual Builder</span>
+                </Link>
+              </div>
+            </div>
+
             {cmsPages.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                 {cmsPages.map((p) => (
-                  <button
+                  <div
                     key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setCmsSlugInput(p.slug);
-                      setCmsTitleInput(p.title);
-                      setCmsSubtitleInput(p.subtitle || "");
-                      setCmsContentInput(p.content || "");
-                    }}
-                    className="px-3 py-1 rounded-full bg-[#0C101C] border border-[#1E2638] text-xs text-amber-300 font-bold"
+                    className="p-3 rounded-xl bg-[#0C101C] border border-[#1E2638] flex items-center justify-between gap-2 text-xs"
                   >
-                    Edit: /{p.slug}
-                  </button>
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">{p.title || p.slug}</p>
+                      <p className="text-[11px] font-mono text-amber-300/90 truncate">/{p.slug}</p>
+                    </div>
+                    <Link
+                      href={`/admin/builder?page=${encodeURIComponent(p.slug)}`}
+                      className="px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/30 text-purple-200 font-bold text-[11px] inline-flex items-center gap-1 shrink-0"
+                    >
+                      <span>Edit</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
                 ))}
               </div>
             )}
@@ -762,33 +759,114 @@ export default function AdminSettingsTab({
 
       {settingsTab === "courier" && (
         <div
-          className={`p-6 rounded-xl border space-y-4 ${
+          className={`p-6 rounded-xl border space-y-6 ${
             isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200 shadow-xs"
           }`}
         >
-          <h3 className="font-bold text-sm">Steadfast &amp; Pathao APIs</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block text-slate-400 mb-1 font-semibold">Steadfast API Key</label>
-              <input
-                type="text"
-                value={settings["steadfast_api_key"] || ""}
-                onChange={(e) => setSettings({ ...settings, steadfast_api_key: e.target.value })}
-                className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
-                  isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
-                }`}
-              />
+          <div className="space-y-4">
+            <h3 className="font-bold text-sm">Steadfast Courier API</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Steadfast API Key</label>
+                <input
+                  type="text"
+                  value={settings["steadfast_api_key"] || ""}
+                  onChange={(e) => setSettings({ ...settings, steadfast_api_key: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Steadfast Secret</label>
+                <input
+                  type="password"
+                  value={settings["steadfast_secret"] || ""}
+                  onChange={(e) => setSettings({ ...settings, steadfast_secret: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
             </div>
+          </div>
+
+          <div className="pt-5 border-t border-slate-800/60 space-y-4">
             <div>
-              <label className="block text-slate-400 mb-1 font-semibold">Steadfast Secret</label>
-              <input
-                type="password"
-                value={settings["steadfast_secret"] || ""}
-                onChange={(e) => setSettings({ ...settings, steadfast_secret: e.target.value })}
-                className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
-                  isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
-                }`}
-              />
+              <h3 className="font-bold text-sm">Pathao Merchant Courier API</h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Configure your Pathao Aladdin Merchant API credentials for 1-click Pathao parcel booking.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao Client ID</label>
+                <input
+                  type="text"
+                  value={settings["pathao_client_id"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_client_id: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao Client Secret</label>
+                <input
+                  type="password"
+                  value={settings["pathao_client_secret"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_client_secret: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao Merchant Email / Username</label>
+                <input
+                  type="text"
+                  value={settings["pathao_username"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_username: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao Merchant Password</label>
+                <input
+                  type="password"
+                  value={settings["pathao_password"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_password: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao Store ID (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Auto-detects default store if blank"
+                  value={settings["pathao_store_id"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_store_id: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1 font-semibold">Pathao API Base URL</label>
+                <input
+                  type="url"
+                  placeholder="https://api-hermes.pathao.com"
+                  value={settings["pathao_base_url"] || ""}
+                  onChange={(e) => setSettings({ ...settings, pathao_base_url: e.target.value })}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border font-mono ${
+                    isDarkMode ? "bg-[#0C101C] border-[#1E2638] text-white" : "bg-slate-50 border-slate-200"
+                  }`}
+                />
+              </div>
             </div>
           </div>
         </div>

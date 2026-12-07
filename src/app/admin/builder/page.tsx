@@ -28,5 +28,9 @@ export default async function AdminPageBuilderPage() {
     redirect("/admin/login");
   }
 
+  if (dbAdmin.role !== "SUPER_ADMIN" && dbAdmin.role !== "MANAGER") {
+    redirect("/admin");
+  }
+
   return <VisualPageBuilder />;
 }

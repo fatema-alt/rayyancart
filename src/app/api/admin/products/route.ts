@@ -6,7 +6,7 @@ import { logAdminAction } from "@/lib/audit";
 // GET all products for admin
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT", "DISPATCH"]);
     if (auth.errorResponse) return auth.errorResponse;
 
     const products = await prisma.product.findMany({

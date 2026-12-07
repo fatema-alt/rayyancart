@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT", "DISPATCH"]);
     if (auth.errorResponse) return auth.errorResponse;
 
     const leads = await prisma.abandonedCart.findMany({
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT"]);
+    const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER", "SUPPORT", "DISPATCH"]);
     if (auth.errorResponse) return auth.errorResponse;
 
     const body = await req.json();

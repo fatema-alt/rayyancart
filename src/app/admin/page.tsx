@@ -18,7 +18,7 @@ export default async function AdminPage() {
 
   const dbAdmin = await prisma.adminUser.findUnique({
     where: { username: adminToken.username },
-    select: { isActive: true },
+    select: { id: true, name: true, username: true, role: true, isActive: true },
   });
   if (!dbAdmin || !dbAdmin.isActive) {
     redirect("/admin/login");
@@ -36,6 +36,7 @@ export default async function AdminPage() {
   let shippingZones: any[] = [];
   let cmsPages: any[] = [];
   let navItems: any[] = [];
+  let gatewayStatus = { steadfast: false, pathao: false, bkash: false, stripe: false };
 
   try {
     const [
@@ -53,7 +54,10 @@ export default async function AdminPage() {
       navRows,
     ] = await Promise.all([
       prisma.order.findMany({
-        include: { items: true },
+        include: {
+          items: true,
+          transactions: { orderBy: { createdAt: "desc" } },
+        },
         orderBy: { createdAt: "desc" },
         take: 250,
       }),
@@ -61,18 +65,20 @@ export default async function AdminPage() {
         orderBy: { createdAt: "desc" },
       }),
       prisma.siteSetting.findMany(),
-      prisma.adminUser.findMany({
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          email: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: "asc" },
-      }),
+      dbAdmin.role === "SUPER_ADMIN"
+        ? prisma.adminUser.findMany({
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              email: true,
+              role: true,
+              isActive: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: "asc" },
+          })
+        : Promise.resolve([]),
       prisma.customer.findMany({
         orderBy: { updatedAt: "desc" },
         take: 250,
@@ -98,10 +104,30 @@ export default async function AdminPage() {
 
     orders = oRows;
     products = pRows;
+    const rawSettings: Record<string, string> = {};
     settingsRows.forEach((s) => {
-      settings[s.key] = s.value;
+      rawSettings[s.key] = s.value;
     });
-    settings = maskSettingsForAdmin(settings);
+    gatewayStatus = {
+      steadfast: Boolean(
+        (rawSettings["steadfast_api_key"] || process.env.STEADFAST_API_KEY) &&
+          (rawSettings["steadfast_secret"] || process.env.STEADFAST_SECRET_KEY)
+      ),
+      pathao: Boolean(
+        (rawSettings["pathao_client_id"] || process.env.PATHAO_CLIENT_ID) &&
+          (rawSettings["pathao_client_secret"] || process.env.PATHAO_CLIENT_SECRET) &&
+          (rawSettings["pathao_username"] || process.env.PATHAO_USERNAME) &&
+          (rawSettings["pathao_password"] || process.env.PATHAO_PASSWORD)
+      ),
+      bkash: Boolean(
+        (rawSettings["bkash_app_key"] || process.env.BKASH_APP_KEY) &&
+          (rawSettings["bkash_secret"] || rawSettings["bkash_app_secret"] || process.env.BKASH_APP_SECRET) &&
+          (rawSettings["bkash_username"] || process.env.BKASH_USERNAME) &&
+          (rawSettings["bkash_password"] || process.env.BKASH_PASSWORD)
+      ),
+      stripe: Boolean(rawSettings["stripe_secret_key"] || process.env.STRIPE_SECRET_KEY),
+    };
+    settings = maskSettingsForAdmin(rawSettings);
     users = uRows;
     customers = cRows;
     leads = lRows;
@@ -117,6 +143,12 @@ export default async function AdminPage() {
 
   return (
     <AdminDashboardClient
+      currentAdmin={{
+        name: dbAdmin.name,
+        username: dbAdmin.username,
+        role: dbAdmin.role,
+      }}
+      gatewayStatus={gatewayStatus}
       initialOrders={orders}
       initialProducts={products}
       initialSettings={settings}

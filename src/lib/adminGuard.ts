@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyAdminToken } from "@/lib/auth";
 
-export type AdminRole = "SUPER_ADMIN" | "MANAGER" | "SUPPORT";
+export type AdminRole = "SUPER_ADMIN" | "MANAGER" | "SUPPORT" | "DISPATCH";
 
 export interface VerifiedAdmin {
   id: string;

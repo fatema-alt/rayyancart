@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { DEFAULT_CATEGORIES, parseCategories, StoreCategory } from "@/lib/categoriesStore";
@@ -21,6 +21,7 @@ const AdminCustomersTab = dynamic(() => import("@/components/admin/AdminCustomer
 const AdminOmnichannelTab = dynamic(() => import("@/components/admin/AdminOmnichannelTab"), { ssr: false, loading: TabLoader });
 const AdminReviewsTab = dynamic(() => import("@/components/admin/AdminReviewsTab"), { ssr: false, loading: TabLoader });
 const AdminPagesTab = dynamic(() => import("@/components/admin/AdminPagesTab"), { ssr: false, loading: TabLoader });
+const AdminOrdersTab = dynamic(() => import("@/components/admin/AdminOrdersTab"), { ssr: false, loading: TabLoader });
 import {
   LayoutDashboard,
   Package,
@@ -79,6 +80,8 @@ import {
 } from "lucide-react";
 
 export default function AdminDashboardClient({
+  currentAdmin,
+  gatewayStatus,
   initialOrders = [],
   initialProducts = [],
   initialSettings = {},
@@ -92,6 +95,8 @@ export default function AdminDashboardClient({
   initialCmsPages = [],
   initialNavItems = [],
 }: {
+  currentAdmin?: { name: string; username: string; role: string };
+  gatewayStatus?: { steadfast: boolean; pathao: boolean; bkash: boolean; stripe: boolean };
   initialOrders?: any[];
   initialProducts?: any[];
   initialSettings?: Record<string, string>;
@@ -106,6 +111,28 @@ export default function AdminDashboardClient({
   initialNavItems?: any[];
 }) {
   const [mounted, setMounted] = useState(false);
+
+  const adminName = currentAdmin?.name || currentAdmin?.username || "Administrator";
+  const adminUsername = currentAdmin?.username || "admin";
+  const adminRole = (currentAdmin?.role || "SUPPORT").toUpperCase();
+  const isSuperAdmin = adminRole === "SUPER_ADMIN";
+  const canManageCatalog = adminRole === "SUPER_ADMIN" || adminRole === "MANAGER";
+  const canModerateReviews =
+    adminRole === "SUPER_ADMIN" || adminRole === "MANAGER" || adminRole === "SUPPORT";
+  const adminRoleLabel =
+    adminRole === "SUPER_ADMIN"
+      ? "Super Administrator"
+      : adminRole === "MANAGER"
+      ? "Store Manager"
+      : adminRole === "DISPATCH"
+      ? "Fulfillment & Courier"
+      : "Customer Support";
+  const adminInitials = adminName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("") || "AD";
 
   // Navigation State
   const [activeMenu, setActiveMenu] = useState<string>("dashboard");
@@ -134,6 +161,11 @@ export default function AdminDashboardClient({
 
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState("");
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
+  const [customerSearchQuery, setCustomerSearchQuery] = useState("");
+  const [hoveredChartIdx, setHoveredChartIdx] = useState<number | null>(null);
+  const globalSearchRef = useRef<HTMLInputElement>(null);
+  const globalSearchContainerRef = useRef<HTMLDivElement>(null);
   const [timeRange, setTimeRange] = useState<"today" | "7d" | "30d" | "all">("30d");
   const [chartMetric, setChartMetric] = useState<"revenue" | "orders" | "advance">("revenue");
   const [orderFilterTab, setOrderFilterTab] = useState<"ALL" | "CONFIRMED" | "DISPATCHED" | "DELIVERED">("ALL");
@@ -184,6 +216,28 @@ export default function AdminDashboardClient({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
   const [settingsTab, setSettingsTab] = useState<AdminSettingsTabId>("general");
 
+  // In-app toast & confirmation / prompt modals (replaces browser alert/confirm/prompt)
+  const [adminToast, setAdminToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const showToast = (type: "ok" | "err", text: string) => {
+    setAdminToast({ type, text });
+    setTimeout(() => setAdminToast(null), 3500);
+  };
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [manualDispatchModal, setManualDispatchModal] = useState<{
+    orderId: string;
+    courierName: string;
+    reason: string;
+  } | null>(null);
+  const [manualTrackingCode, setManualTrackingCode] = useState("");
+  const [submittingManualDispatch, setSubmittingManualDispatch] = useState(false);
+
   // Dynamic Categories Management
   const [categories, setCategories] = useState<StoreCategory[]>(() =>
     parseCategories(initialSettings?.["store_categories"])
@@ -212,7 +266,14 @@ export default function AdminDashboardClient({
 
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const slug = (catSlugInput || catNameInput).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const slug = (catSlugInput || catNameInput)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    if (!slug) {
+      showToast("err", "Please enter a valid collection name or slug.");
+      return;
+    }
     let updated: StoreCategory[];
     if (editingCategory) {
       updated = categories.map((c) =>
@@ -229,29 +290,49 @@ export default function AdminDashboardClient({
       };
       updated = [...categories, newCat];
     }
-    setCategories(updated);
-    setShowCategoryModal(false);
 
-    // Persist to database
-    const nextSettings = { ...settings, store_categories: JSON.stringify(updated) };
-    setSettings(nextSettings);
-    await fetch("/api/admin/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ store_categories: JSON.stringify(updated) }),
-    });
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ store_categories: JSON.stringify(updated) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast("err", data.error || "Failed to save collection.");
+        return;
+      }
+      setCategories(updated);
+      setSettings({ ...settings, store_categories: JSON.stringify(updated) });
+      setShowCategoryModal(false);
+      showToast("ok", editingCategory ? "Collection updated." : "Collection added.");
+    } catch {
+      showToast("err", "Error saving collection.");
+    }
   };
 
-  const handleDeleteCategory = async (catId: string) => {
-    if (!confirm("আপনি কি নিশ্চিত এই ক্যাটাগরিটি মুছে ফেলতে চান?")) return;
-    const updated = categories.filter((c) => c.id !== catId);
-    setCategories(updated);
-    const nextSettings = { ...settings, store_categories: JSON.stringify(updated) };
-    setSettings(nextSettings);
-    await fetch("/api/admin/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ store_categories: JSON.stringify(updated) }),
+  const handleDeleteCategory = (catId: string, catName?: string) => {
+    setConfirmDialog({
+      title: "Delete Collection?",
+      message: `Are you sure you want to permanently remove "${catName || "this collection"}" from the database and storefront?`,
+      confirmLabel: "Delete Collection",
+      danger: true,
+      onConfirm: async () => {
+        const updated = categories.filter((c) => c.id !== catId);
+        const res = await fetch("/api/admin/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ store_categories: JSON.stringify(updated) }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showToast("err", data.error || "Failed to delete collection.");
+          return;
+        }
+        setCategories(updated);
+        setSettings({ ...settings, store_categories: JSON.stringify(updated) });
+        showToast("ok", "Collection deleted from database.");
+      },
     });
   };
 
@@ -267,6 +348,34 @@ export default function AdminDashboardClient({
     }
   }, []);
 
+  // Global Ctrl+K / Cmd+K search shortcut & outside-click dismissal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        globalSearchRef.current?.focus();
+        globalSearchRef.current?.select();
+        setShowGlobalSearch(true);
+      } else if (e.key === "Escape") {
+        setShowGlobalSearch(false);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        globalSearchContainerRef.current &&
+        !globalSearchContainerRef.current.contains(e.target as Node)
+      ) {
+        setShowGlobalSearch(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onMouseDown);
+    };
+  }, []);
+
   const toggleTheme = () => {
     const nextTheme = !isDarkMode;
     setIsDarkMode(nextTheme);
@@ -277,35 +386,273 @@ export default function AdminDashboardClient({
     }
   };
 
-  // Metrics
+  // Time-range filtered orders & period comparison
+  const { filteredOrders, previousOrders, rangeLabel } = useMemo(() => {
+    const now = new Date();
+    if (timeRange === "all") {
+      return { filteredOrders: orders, previousOrders: [] as any[], rangeLabel: "All Time" };
+    }
+    let startMs = 0;
+    let prevStartMs = 0;
+    let label = "Last 30 Days";
+    if (timeRange === "today") {
+      startMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      prevStartMs = startMs - 24 * 60 * 60 * 1000;
+      label = "Today";
+    } else if (timeRange === "7d") {
+      startMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+      prevStartMs = startMs - 7 * 24 * 60 * 60 * 1000;
+      label = "Last 7 Days";
+    } else {
+      startMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+      prevStartMs = startMs - 30 * 24 * 60 * 60 * 1000;
+      label = "Last 30 Days";
+    }
+
+    const curr = orders.filter((o) => {
+      const t = o.createdAt ? new Date(o.createdAt).getTime() : 0;
+      return t >= startMs;
+    });
+    const prev = orders.filter((o) => {
+      const t = o.createdAt ? new Date(o.createdAt).getTime() : 0;
+      return t >= prevStartMs && t < startMs;
+    });
+    return { filteredOrders: curr, previousOrders: prev, rangeLabel: label };
+  }, [orders, timeRange]);
+
+  const calcGrowthBadge = (currentVal: number, previousVal: number) => {
+    if (timeRange === "all") {
+      return { label: "All Time", positive: true, neutral: true };
+    }
+    if (previousVal <= 0) {
+      if (currentVal > 0) return { label: "New", positive: true, neutral: false };
+      return { label: "0%", positive: true, neutral: true };
+    }
+    const pct = ((currentVal - previousVal) / previousVal) * 100;
+    const rounded = Math.round(pct * 10) / 10;
+    return {
+      label: `${rounded > 0 ? "+" : ""}${rounded}%`,
+      positive: rounded >= 0,
+      neutral: rounded === 0,
+    };
+  };
+
+  // Metrics (driven strictly by filteredOrders for selected timeRange)
   const totalGMV = useMemo(
-    () => orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
-    [orders]
+    () => filteredOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
+    [filteredOrders]
+  );
+  const prevGMV = useMemo(
+    () => previousOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
+    [previousOrders]
   );
   const totalCollected = useMemo(
-    () => orders.reduce((sum, o) => sum + (Number(o.advanceAmount) || 0), 0),
-    [orders]
+    () => filteredOrders.reduce((sum, o) => sum + (Number(o.advanceAmount) || 0), 0),
+    [filteredOrders]
   );
   const deliveredCount = useMemo(
-    () => orders.filter((o) => o.orderStatus === "DELIVERED").length,
-    [orders]
+    () => filteredOrders.filter((o) => o.orderStatus === "DELIVERED").length,
+    [filteredOrders]
   );
   const dispatchedCount = useMemo(
-    () => orders.filter((o) => o.orderStatus === "DISPATCHED").length,
-    [orders]
+    () => filteredOrders.filter((o) => o.orderStatus === "DISPATCHED" || o.orderStatus === "IN_TRANSIT").length,
+    [filteredOrders]
   );
   const pendingCount = useMemo(
-    () => orders.filter((o) => o.orderStatus === "CONFIRMED" || o.orderStatus === "PENDING").length,
-    [orders]
+    () =>
+      filteredOrders.filter((o) =>
+        ["PENDING_PAYMENT", "CONFIRMED", "PROCESSING", "PENDING"].includes(o.orderStatus)
+      ).length,
+    [filteredOrders]
   );
   const advancePaidCount = useMemo(
-    () => orders.filter((o) => o.paymentStatus === "ADVANCE_PAID" || o.paymentStatus === "FULLY_PAID").length,
-    [orders]
+    () => filteredOrders.filter((o) => o.paymentStatus === "ADVANCE_PAID" || o.paymentStatus === "FULLY_PAID").length,
+    [filteredOrders]
   );
   const avgOrderValue = useMemo(
-    () => (orders.length > 0 ? Math.round(totalGMV / orders.length) : 0),
-    [orders, totalGMV]
+    () => (filteredOrders.length > 0 ? Math.round(totalGMV / filteredOrders.length) : 0),
+    [filteredOrders, totalGMV]
   );
+  const prevAvgOrderValue = useMemo(
+    () => (previousOrders.length > 0 ? Math.round(prevGMV / previousOrders.length) : 0),
+    [previousOrders, prevGMV]
+  );
+  const gmvGrowth = useMemo(
+    () => calcGrowthBadge(totalGMV, prevGMV),
+    [totalGMV, prevGMV, timeRange]
+  );
+  const aovGrowth = useMemo(
+    () => calcGrowthBadge(avgOrderValue, prevAvgOrderValue),
+    [avgOrderValue, prevAvgOrderValue, timeRange]
+  );
+
+  // Real-time Velocity Chart buckets derived from filteredOrders
+  const chartAnalytics = useMemo(() => {
+    const now = new Date();
+    type Bucket = { label: string; startMs: number; endMs: number; revenue: number; ordersCount: number; advance: number };
+    const buckets: Bucket[] = [];
+
+    if (timeRange === "today") {
+      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const labels = ["12AM", "4AM", "8AM", "12PM", "4PM", "8PM"];
+      for (let i = 0; i < 6; i++) {
+        buckets.push({
+          label: labels[i],
+          startMs: dayStart + i * 4 * 3600 * 1000,
+          endMs: dayStart + (i + 1) * 4 * 3600 * 1000,
+          revenue: 0,
+          ordersCount: 0,
+          advance: 0,
+        });
+      }
+    } else if (timeRange === "7d") {
+      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+      const dayMs = 24 * 3600 * 1000;
+      for (let i = 6; i >= 0; i--) {
+        const endMs = todayEnd - i * dayMs;
+        const startMs = endMs - dayMs + 1;
+        const d = new Date(startMs);
+        buckets.push({
+          label: d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }),
+          startMs,
+          endMs,
+          revenue: 0,
+          ordersCount: 0,
+          advance: 0,
+        });
+      }
+    } else if (timeRange === "30d") {
+      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+      const spanMs = 3 * 24 * 3600 * 1000;
+      for (let i = 9; i >= 0; i--) {
+        const endMs = todayEnd - i * spanMs;
+        const startMs = endMs - spanMs + 1;
+        const d = new Date(endMs);
+        buckets.push({
+          label: d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }),
+          startMs,
+          endMs,
+          revenue: 0,
+          ordersCount: 0,
+          advance: 0,
+        });
+      }
+    } else {
+      // "all": dynamically span from earliest order to now in 7 buckets
+      const times = filteredOrders
+        .map((o) => (o.createdAt ? new Date(o.createdAt).getTime() : NaN))
+        .filter((t) => Number.isFinite(t));
+      const minMs = times.length > 0 ? Math.min(...times) : now.getTime() - 6 * 24 * 3600 * 1000;
+      const maxMs = Math.max(now.getTime(), minMs + 6 * 24 * 3600 * 1000);
+      const count = 7;
+      const step = Math.max(24 * 3600 * 1000, Math.ceil((maxMs - minMs + 1) / count));
+      for (let i = 0; i < count; i++) {
+        const startMs = minMs + i * step;
+        const endMs = i === count - 1 ? maxMs + 1000 : startMs + step;
+        const d = new Date(startMs);
+        buckets.push({
+          label: d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }),
+          startMs,
+          endMs,
+          revenue: 0,
+          ordersCount: 0,
+          advance: 0,
+        });
+      }
+    }
+
+    for (const o of filteredOrders) {
+      const t = o.createdAt ? new Date(o.createdAt).getTime() : 0;
+      const target = buckets.find((b) => t >= b.startMs && t < b.endMs) || buckets[buckets.length - 1];
+      if (target) {
+        target.revenue += Number(o.totalAmount) || 0;
+        target.ordersCount += 1;
+        target.advance += Number(o.advanceAmount) || 0;
+      }
+    }
+
+    const values = buckets.map((b) =>
+      chartMetric === "revenue" ? b.revenue : chartMetric === "orders" ? b.ordersCount : b.advance
+    );
+    const maxVal = Math.max(...values, 1);
+    const peakVal = Math.max(...values, 0);
+    const peakIdx = values.indexOf(peakVal);
+
+    const width = 600;
+    const padX = 16;
+    const topY = 18;
+    const bottomY = 144;
+    const stepX = buckets.length > 1 ? (width - padX * 2) / (buckets.length - 1) : 0;
+
+    const points = buckets.map((b, i) => {
+      const val = values[i];
+      const x = Math.round(padX + i * stepX);
+      const y = Math.round(bottomY - (val / maxVal) * (bottomY - topY));
+      return { ...b, value: val, x, y };
+    });
+
+    const linePath =
+      points.length > 0
+        ? points.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x},${pt.y}`).join(" ")
+        : "M 16,144 L 584,144";
+    const areaPath =
+      points.length > 0
+        ? `${linePath} L ${points[points.length - 1].x},160 L ${points[0].x},160 Z`
+        : "M 16,144 L 584,144 L 584,160 L 16,160 Z";
+
+    const axisLabels =
+      points.length <= 7
+        ? points.map((p) => p.label)
+        : [
+            points[0].label,
+            points[Math.floor(points.length * 0.25)].label,
+            points[Math.floor(points.length * 0.5)].label,
+            points[Math.floor(points.length * 0.75)].label,
+            points[points.length - 1].label,
+          ];
+
+    return {
+      points,
+      linePath,
+      areaPath,
+      axisLabels,
+      peakVal,
+      peakLabel: points[peakIdx]?.label || "",
+      hasData: values.some((v) => v > 0),
+    };
+  }, [filteredOrders, timeRange, chartMetric]);
+
+  // Real API Gateway Configuration Status (server flags + live edited settings)
+  const liveGatewayStatus = useMemo(
+    () => ({
+      steadfast:
+        Boolean(gatewayStatus?.steadfast) ||
+        Boolean(settings["steadfast_api_key"]?.trim() && settings["steadfast_secret"]?.trim()),
+      pathao:
+        Boolean(gatewayStatus?.pathao) ||
+        Boolean(
+          settings["pathao_client_id"]?.trim() &&
+            settings["pathao_client_secret"]?.trim() &&
+            settings["pathao_username"]?.trim() &&
+            settings["pathao_password"]?.trim()
+        ),
+      bkash:
+        Boolean(gatewayStatus?.bkash) ||
+        Boolean(
+          settings["bkash_app_key"]?.trim() &&
+            settings["bkash_secret"]?.trim() &&
+            settings["bkash_username"]?.trim() &&
+            settings["bkash_password"]?.trim()
+        ),
+      stripe: Boolean(gatewayStatus?.stripe) || Boolean(settings["stripe_secret_key"]?.trim()),
+    }),
+    [gatewayStatus, settings]
+  );
+  const configuredGatewaysCount =
+    (liveGatewayStatus.steadfast ? 1 : 0) +
+    (liveGatewayStatus.pathao ? 1 : 0) +
+    (liveGatewayStatus.bkash ? 1 : 0) +
+    (liveGatewayStatus.stripe ? 1 : 0);
 
   const customersList = useMemo(() => {
     const map = new Map<string, { id?: string; name: string; phone: string; email?: string; address: string; city: string; orderCount: number; totalSpent: number; lastOrderDate?: any; isLead?: boolean }>();
@@ -388,6 +735,44 @@ export default function AdminDashboardClient({
     return Array.from(map.values());
   }, [customers, orders, leads]);
 
+  const globalSearchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) {
+      return { orders: [] as any[], customers: [] as any[], products: [] as any[], total: 0 };
+    }
+    const matchedOrders = orders
+      .filter(
+        (o) =>
+          (o.orderNumber && o.orderNumber.toLowerCase().includes(q)) ||
+          (o.customerName && o.customerName.toLowerCase().includes(q)) ||
+          (o.customerPhone && String(o.customerPhone).toLowerCase().includes(q))
+      )
+      .slice(0, 4);
+    const matchedCustomers = customersList
+      .filter(
+        (c) =>
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.phone && String(c.phone).toLowerCase().includes(q)) ||
+          (c.email && c.email.toLowerCase().includes(q))
+      )
+      .slice(0, 4);
+    const matchedProducts = products
+      .filter(
+        (p) =>
+          (p.name && p.name.toLowerCase().includes(q)) ||
+          (p.slug && p.slug.toLowerCase().includes(q)) ||
+          (p.sku && String(p.sku).toLowerCase().includes(q)) ||
+          (p.category && p.category.toLowerCase().includes(q))
+      )
+      .slice(0, 4);
+    return {
+      orders: matchedOrders,
+      customers: matchedCustomers,
+      products: matchedProducts,
+      total: matchedOrders.length + matchedCustomers.length + matchedProducts.length,
+    };
+  }, [searchQuery, orders, customersList, products]);
+
   // Lead Status Updater
   const handleUpdateLeadStatus = async (leadId: string, newStep: string) => {
     try {
@@ -407,52 +792,117 @@ export default function AdminDashboardClient({
   };
 
   // Logout
-  const handleLogout = async () => {
-    if (confirm("আপনি কি নিশ্চিত লগআউট করতে চান?")) {
-      await fetch("/api/admin/auth/logout", { method: "POST" });
-      window.location.href = "/admin/login";
-    }
+  const handleLogout = () => {
+    setConfirmDialog({
+      title: "Sign Out?",
+      message: "আপনি কি নিশ্চিত অ্যাডমিন প্যানেল থেকে লগআউট করতে চান?",
+      confirmLabel: "Logout",
+      danger: true,
+      onConfirm: async () => {
+        await fetch("/api/admin/auth/logout", { method: "POST" });
+        window.location.href = "/admin/login";
+      },
+    });
   };
 
-  // Courier Dispatch (Real Steadfast API with manual tracking fallback)
+  // Courier Dispatch (Real Steadfast & Pathao APIs with in-app manual tracking modal fallback)
   const handleDispatch = async (orderId: string, courierName: string) => {
     try {
-      if (courierName === "STEADFAST") {
+      const normalized = courierName.toUpperCase();
+      if (normalized === "STEADFAST" || normalized === "PATHAO") {
         const res = await fetch(`/api/admin/orders/${orderId}/dispatch`, {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ courier: normalized }),
         });
         const data = await res.json();
         if (res.ok && data.success && data.order) {
-          setOrders(orders.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
-          alert(`Steadfast Consignment Booked! Tracking: ${data.order.courierTrackingCode}`);
+          setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+          showToast("ok", `${normalized} Consignment Booked! Tracking: ${data.order.courierTrackingCode}`);
           return;
         }
-        const manualCode = window.prompt(
-          `${data.message || "Steadfast API unavailable."}\n\nEnter manual ${courierName} tracking code (leave blank to cancel):`
-        );
-        if (!manualCode || !manualCode.trim()) return;
-
-        const patchRes = await fetch(`/api/admin/orders/${orderId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderStatus: "DISPATCHED",
-            courierName,
-            courierTrackingCode: manualCode.trim(),
-          }),
+        setManualTrackingCode("");
+        setManualDispatchModal({
+          orderId,
+          courierName: normalized,
+          reason: data.message || `${normalized} API unavailable.`,
         });
-        if (patchRes.ok) {
-          setOrders(
-            orders.map((o) =>
-              o.id === orderId
-                ? { ...o, orderStatus: "DISPATCHED", courierName, courierTrackingCode: manualCode.trim() }
-                : o
-            )
-          );
-        }
       }
     } catch {
-      alert("Error dispatching parcel.");
+      showToast("err", "Error dispatching parcel.");
+    }
+  };
+
+  // Full Order Update Handler (status + paymentStatus + tracking + notes + restock notification)
+  const handleUpdateOrder = async (
+    orderId: string,
+    payload: {
+      orderStatus?: string;
+      paymentStatus?: string;
+      courierName?: string;
+      courierTrackingCode?: string;
+      notes?: string;
+    }
+  ) => {
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.order) {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+        showToast(
+          "ok",
+          data.restocked
+            ? `Order updated (${data.order.orderStatus}) and stock automatically restored!`
+            : `Order ${data.order.orderNumber} updated.`
+        );
+        return data.order;
+      }
+      showToast("err", data.error || "Failed to update order.");
+      return null;
+    } catch {
+      showToast("err", "Failed to update order.");
+      return null;
+    }
+  };
+
+  const handleConfirmManualDispatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualDispatchModal || !manualTrackingCode.trim() || submittingManualDispatch) return;
+    setSubmittingManualDispatch(true);
+    try {
+      const { orderId, courierName } = manualDispatchModal;
+      const patchRes = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderStatus: "DISPATCHED",
+          courierName,
+          courierTrackingCode: manualTrackingCode.trim(),
+        }),
+      });
+      if (patchRes.ok) {
+        setOrders(
+          orders.map((o) =>
+            o.id === orderId
+              ? { ...o, orderStatus: "DISPATCHED", courierName, courierTrackingCode: manualTrackingCode.trim() }
+              : o
+          )
+        );
+        setManualDispatchModal(null);
+        setManualTrackingCode("");
+        showToast("ok", `Order marked Dispatched (${manualTrackingCode.trim()}).`);
+      } else {
+        const err = await patchRes.json().catch(() => ({}));
+        showToast("err", err.error || "Failed to update tracking code.");
+      }
+    } catch {
+      showToast("err", "Failed to dispatch parcel.");
+    } finally {
+      setSubmittingManualDispatch(false);
     }
   };
 
@@ -556,7 +1006,7 @@ export default function AdminDashboardClient({
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editProdName.trim() || !editProdPrice) {
-      alert("Product name and selling price are required.");
+      showToast("err", "Product name and selling price are required.");
       return;
     }
 
@@ -612,34 +1062,39 @@ export default function AdminDashboardClient({
         }
         setShowProductModal(false);
         setEditingProduct(null);
-        alert(isNew ? "Product created successfully!" : "Product and SEO updated successfully!");
+        showToast("ok", isNew ? "Product created successfully!" : "Product and SEO updated successfully!");
       } else {
-        alert(data.error || "Failed to save product.");
+        showToast("err", data.error || "Failed to save product.");
       }
     } catch (e: any) {
-      alert("Error saving product: " + e.message);
+      showToast("err", "Error saving product: " + e.message);
     } finally {
       setSavingProduct(false);
     }
   };
 
-  const handleDeleteProduct = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${name}"? This will permanently remove it from the catalog.`)) {
-      return;
-    }
-    try {
-      const res = await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setProducts(products.filter((p) => p.id !== id));
-        setSelectedProductIds((prev) => prev.filter((item) => item !== id));
-        alert("Product deleted successfully.");
-      } else {
-        const err = await res.json();
-        alert(err.error || "Failed to delete product.");
-      }
-    } catch {
-      alert("Error deleting product.");
-    }
+  const handleDeleteProduct = (id: string, name: string) => {
+    setConfirmDialog({
+      title: "Delete Product?",
+      message: `Are you sure you want to permanently delete "${name}" from the catalog?`,
+      confirmLabel: "Delete Product",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/admin/products?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (res.ok) {
+            setProducts(products.filter((p) => p.id !== id));
+            setSelectedProductIds((prev) => prev.filter((item) => item !== id));
+            showToast("ok", "Product deleted successfully.");
+          } else {
+            const err = await res.json().catch(() => ({}));
+            showToast("err", err.error || "Failed to delete product.");
+          }
+        } catch {
+          showToast("err", "Error deleting product.");
+        }
+      },
+    });
   };
 
   // Bulk Product Selection & Deletion
@@ -661,38 +1116,38 @@ export default function AdminDashboardClient({
     }
   };
 
-  const handleBulkDeleteProducts = async () => {
+  const handleBulkDeleteProducts = () => {
     if (selectedProductIds.length === 0) return;
     const count = selectedProductIds.length;
-    if (
-      !window.confirm(
-        `Are you sure you want to permanently delete ${count} selected product(s)? This action cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    setConfirmDialog({
+      title: `Delete ${count} Products?`,
+      message: `Are you sure you want to permanently delete ${count} selected product(s)? This action cannot be undone.`,
+      confirmLabel: `Delete ${count} Products`,
+      danger: true,
+      onConfirm: async () => {
+        setIsBulkDeleting(true);
+        try {
+          const res = await fetch("/api/admin/products", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: selectedProductIds }),
+          });
 
-    setIsBulkDeleting(true);
-    try {
-      const res = await fetch("/api/admin/products", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: selectedProductIds }),
-      });
-
-      if (res.ok) {
-        setProducts(products.filter((p) => !selectedProductIds.includes(p.id)));
-        setSelectedProductIds([]);
-        alert(`${count} product(s) deleted successfully.`);
-      } else {
-        const err = await res.json();
-        alert(err.error || "Failed to delete selected products.");
-      }
-    } catch (e: any) {
-      alert("Error during bulk delete: " + e.message);
-    } finally {
-      setIsBulkDeleting(false);
-    }
+          if (res.ok) {
+            setProducts(products.filter((p) => !selectedProductIds.includes(p.id)));
+            setSelectedProductIds([]);
+            showToast("ok", `${count} product(s) deleted successfully.`);
+          } else {
+            const err = await res.json().catch(() => ({}));
+            showToast("err", err.error || "Failed to delete selected products.");
+          }
+        } catch (e: any) {
+          showToast("err", "Error during bulk delete: " + e.message);
+        } finally {
+          setIsBulkDeleting(false);
+        }
+      },
+    });
   };
 
   // Save Settings
@@ -708,9 +1163,13 @@ export default function AdminDashboardClient({
       if (res.ok) {
         setSaveSuccessMsg("সেটিংস সফলভাবে সংরক্ষিত হয়েছে!");
         setTimeout(() => setSaveSuccessMsg(""), 3000);
+        showToast("ok", "সেটিংস সফলভাবে সংরক্ষিত হয়েছে!");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast("err", data.error || "Failed to save settings.");
       }
     } catch {
-      alert("Error saving settings.");
+      showToast("err", "Error saving settings.");
     } finally {
       setSavingSettings(false);
     }
@@ -739,9 +1198,13 @@ export default function AdminDashboardClient({
       if (res.ok) {
         setSaveSuccessMsg("থিম ও স্টোরফ্রন্ট সেটিংস সফলভাবে সেভ ও লাইভ পাবলিশ করা হয়েছে!");
         setTimeout(() => setSaveSuccessMsg(""), 4000);
+        showToast("ok", "থিম ও স্টোরফ্রন্ট সেটিংস লাইভ পাবলিশ করা হয়েছে!");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast("err", data.error || "Failed to save theme settings.");
       }
     } catch {
-      alert("Error saving theme settings.");
+      showToast("err", "Error saving theme settings.");
     } finally {
       setSavingSettings(false);
     }
@@ -769,19 +1232,19 @@ export default function AdminDashboardClient({
         setNewUserName("");
         setNewUserUsername("");
         setNewUserPassword("");
-        alert("নতুন ইউজার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।");
+        showToast("ok", "নতুন ইউজার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।");
       } else {
-        alert(data.message || "ইউজার তৈরিতে সমস্যা হয়েছে।");
+        showToast("err", data.message || "ইউজার তৈরিতে সমস্যা হয়েছে।");
       }
     } catch {
-      alert("Error creating user.");
+      showToast("err", "Error creating user.");
     }
   };
 
   // Update Password
   const handleUpdatePassword = async (userId: string) => {
     if (!newPasswordVal.trim()) {
-      alert("নতুন পাসওয়ার্ড লিখুন!");
+      showToast("err", "নতুন পাসওয়ার্ড লিখুন!");
       return;
     }
 
@@ -797,26 +1260,38 @@ export default function AdminDashboardClient({
         setNewPasswordVal("");
         setChangePassUserId(null);
         setTimeout(() => setPassSuccessMsg(""), 3000);
+        showToast("ok", "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast("err", err.message || "Failed to update password.");
       }
     } catch {
-      alert("Error updating password.");
+      showToast("err", "Error updating password.");
     }
   };
 
   // Delete Staff
-  const handleDeleteUser = async (userId: string) => {
-    if (!confirm("আপনি কি নিশ্চিত এই অ্যাকাউন্টটি ডিলিট করতে চান?")) return;
-    try {
-      const res = await fetch(`/api/admin/users?id=${userId}`, { method: "DELETE" });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setUsers(users.filter((u) => u.id !== userId));
-      } else {
-        alert(data.message || "ডিলিট করা যায়নি!");
-      }
-    } catch {
-      alert("Error deleting user.");
-    }
+  const handleDeleteUser = (userId: string) => {
+    setConfirmDialog({
+      title: "Delete Staff Account?",
+      message: "আপনি কি নিশ্চিত এই স্টাফ অ্যাকাউন্টটি ডিলিট করতে চান?",
+      confirmLabel: "Delete Account",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/admin/users?id=${encodeURIComponent(userId)}`, { method: "DELETE" });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            setUsers(users.filter((u) => u.id !== userId));
+            showToast("ok", "অ্যাকাউন্ট ডিলিট করা হয়েছে।");
+          } else {
+            showToast("err", data.message || "ডিলিট করা যায়নি!");
+          }
+        } catch {
+          showToast("err", "Error deleting user.");
+        }
+      },
+    });
   };
 
   // Copy helper
@@ -1037,232 +1512,270 @@ export default function AdminDashboardClient({
                     </span>
                   </button>
 
-                  <button
-                    onClick={() => {
-                      setActiveMenu("categories");
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
-                      activeMenu === "categories"
-                        ? isDarkMode
-                          ? "bg-indigo-600/15 text-indigo-400 font-bold border border-indigo-500/30"
-                          : "bg-indigo-50 text-indigo-700 font-bold border border-indigo-200"
-                        : isDarkMode
-                        ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                    }`}
-                  >
-                    <Tag className="w-4 h-4" />
-                    <span>Collections</span>
-                  </button>
+                  {canManageCatalog && (
+                    <button
+                      onClick={() => {
+                        setActiveMenu("categories");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "categories"
+                          ? isDarkMode
+                            ? "bg-indigo-600/15 text-indigo-400 font-bold border border-indigo-500/30"
+                            : "bg-indigo-50 text-indigo-700 font-bold border border-indigo-200"
+                          : isDarkMode
+                          ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Tag className="w-4 h-4" />
+                      <span>Collections</span>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => {
-                      setActiveMenu("reviews");
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
-                      activeMenu === "reviews"
-                        ? isDarkMode
-                          ? "bg-indigo-600/15 text-indigo-400 font-bold border border-indigo-500/30"
-                          : "bg-indigo-50 text-indigo-700 font-bold border border-indigo-200"
-                        : isDarkMode
-                        ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                    }`}
-                  >
-                    <Star className="w-4 h-4" />
-                    <span>Customer Reviews</span>
-                  </button>
+                  {canModerateReviews && (
+                    <button
+                      onClick={() => {
+                        setActiveMenu("reviews");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "reviews"
+                          ? isDarkMode
+                            ? "bg-indigo-600/15 text-indigo-400 font-bold border border-indigo-500/30"
+                            : "bg-indigo-50 text-indigo-700 font-bold border border-indigo-200"
+                          : isDarkMode
+                          ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Star className="w-4 h-4" />
+                      <span>Customer Reviews</span>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => {
-                      setActiveMenu("media");
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition ${
-                      activeMenu === "media"
-                        ? isDarkMode
-                          ? "bg-purple-600/20 text-purple-300 font-bold border border-purple-500/30"
-                          : "bg-purple-50 text-purple-700 font-bold border border-purple-200"
-                        : isDarkMode
-                        ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Film className="w-4 h-4 text-purple-400" />
-                      <span>Media Library</span>
-                    </div>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-purple-900/50 text-purple-300 border border-purple-700/50">
-                      {mediaCount}
-                    </span>
-                  </button>
+                  {canManageCatalog && (
+                    <button
+                      onClick={() => {
+                        setActiveMenu("media");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "media"
+                          ? isDarkMode
+                            ? "bg-purple-600/20 text-purple-300 font-bold border border-purple-500/30"
+                            : "bg-purple-50 text-purple-700 font-bold border border-purple-200"
+                          : isDarkMode
+                          ? "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Film className="w-4 h-4 text-purple-400" />
+                        <span>Media Library</span>
+                      </div>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-purple-900/50 text-purple-300 border border-purple-700/50">
+                        {mediaCount}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
 
             {/* STOREFRONT & CUSTOMIZER */}
-            <div>
-              <div
-                className="px-2.5 flex items-center justify-between text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-1.5 select-none"
-              >
-                <span>Storefront Customizer</span>
-              </div>
-              <div className="space-y-1">
-                <Link
-                  href="/admin/builder"
-                  className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl transition bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-extrabold shadow-lg hover:brightness-105"
+            {canManageCatalog && (
+              <div>
+                <div
+                  className="px-2.5 flex items-center justify-between text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-1.5 select-none"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Layers className="w-4 h-4 text-slate-950" />
-                    <span>Visual Page Builder</span>
-                  </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-slate-950 text-amber-300">
-                    Studio
-                  </span>
-                </Link>
-
-                <button
-                  onClick={() => {
-                    setActiveMenu("theme-studio");
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl transition ${
-                    activeMenu === "theme-studio"
-                      ? "bg-amber-400 text-slate-950 font-extrabold shadow-lg"
-                      : "bg-purple-950/60 text-amber-300 font-bold border border-amber-400/50 hover:bg-purple-900/80"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Palette className="w-4 h-4 text-amber-400" />
-                    <span>Theme Studio</span>
-                  </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950">
-                    Settings
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setActiveMenu("pages");
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition ${
-                    activeMenu === "pages"
-                      ? isDarkMode
-                        ? "bg-purple-600/25 text-amber-300 font-bold border border-purple-500/35"
-                        : "bg-purple-50 text-purple-800 font-bold border border-purple-200"
-                      : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="w-4 h-4 text-amber-400" />
-                    <span>Pages</span>
-                  </div>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-purple-500/20 text-purple-300">
-                    Manage
-                  </span>
-                </button>
+                  <span>Storefront Customizer</span>
+                </div>
+                <div className="space-y-1">
+                  <Link
+                    href="/admin/builder"
+                    className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl transition bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-extrabold shadow-lg hover:brightness-105"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Layers className="w-4 h-4 text-slate-950" />
+                      <span>Visual Page Builder</span>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-slate-950 text-amber-300">
+                      Studio
+                    </span>
+                  </Link>
 
                   <button
                     onClick={() => {
-                      setThemeStudioTab("announcement");
-                      setActiveMenu("theme-studio");
+                      setActiveMenu("pages");
                       setSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg transition ${
+                      activeMenu === "pages"
+                        ? isDarkMode
+                          ? "bg-purple-600/25 text-amber-300 font-bold border border-purple-500/35"
+                          : "bg-purple-50 text-purple-800 font-bold border border-purple-200"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                    }`}
                   >
-                    <Bell className="w-4 h-4 text-amber-400" />
-                    <span>Announcement Bar</span>
+                    <div className="flex items-center gap-2.5">
+                      <FileText className="w-4 h-4 text-amber-400" />
+                      <span>Pages</span>
+                    </div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-purple-500/20 text-purple-300">
+                      Manage
+                    </span>
                   </button>
+
+                  {isSuperAdmin && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setActiveMenu("theme-studio");
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl transition ${
+                          activeMenu === "theme-studio"
+                            ? "bg-amber-400 text-slate-950 font-extrabold shadow-lg"
+                            : "bg-purple-950/60 text-amber-300 font-bold border border-amber-400/50 hover:bg-purple-900/80"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Palette className="w-4 h-4 text-amber-400" />
+                          <span>Theme Studio</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950">
+                          Settings
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setThemeStudioTab("announcement");
+                          setActiveMenu("theme-studio");
+                          setSidebarOpen(false);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      >
+                        <Bell className="w-4 h-4 text-amber-400" />
+                        <span>Announcement Bar</span>
+                      </button>
+                    </>
+                  )}
                 </div>
-            </div>
+              </div>
+            )}
 
             {/* SYSTEM & SETTINGS */}
-            <div>
-              <div
-                onClick={() => setOpenSettings(!openSettings)}
-                className="px-2.5 flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 cursor-pointer hover:text-slate-200 select-none"
-              >
-                <span>Settings & Security</span>
-                {openSettings ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </div>
-              {openSettings && (
-                <div className="space-y-1">
-                  <button
-                    onClick={() => {
-                      setActiveMenu("settings");
-                      setSettingsTab("general");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>General Settings</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setActiveMenu("settings");
-                      setSettingsTab("delivery");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Anti-Fraud & Delivery</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setActiveMenu("settings");
-                      setSettingsTab("payment");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <CreditCard className="w-4 h-4" />
-                    <span>bKash & Payments</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setActiveMenu("settings");
-                      setSettingsTab("tracking");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <Radio className="w-4 h-4" />
-                    <span>Meta Pixel & CAPI</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setActiveMenu("settings");
-                      setSettingsTab("courier");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <Truck className="w-4 h-4" />
-                    <span>Steadfast & Pathao APIs</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setActiveMenu("team");
-                      setSidebarOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                  >
-                    <Key className="w-4 h-4" />
-                    <span>Staff & Passwords</span>
-                  </button>
+            {isSuperAdmin && (
+              <div>
+                <div
+                  onClick={() => setOpenSettings(!openSettings)}
+                  className="px-2.5 flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 cursor-pointer hover:text-slate-200 select-none"
+                >
+                  <span>Settings & Security</span>
+                  {openSettings ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                 </div>
-              )}
-            </div>
+                {openSettings && (
+                  <div className="space-y-1">
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("general");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "settings" && settingsTab === "general"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Settings className="w-4 h-4" />
+                      <span>General Settings</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("delivery");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "settings" && settingsTab === "delivery"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Anti-Fraud & Delivery</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("payment");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "settings" && settingsTab === "payment"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      <span>bKash & Payments</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("tracking");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "settings" && settingsTab === "tracking"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Radio className="w-4 h-4" />
+                      <span>Meta Pixel & CAPI</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("courier");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "settings" && settingsTab === "courier"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Truck className="w-4 h-4" />
+                      <span>Steadfast & Pathao APIs</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("team");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "team"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Key className="w-4 h-4" />
+                      <span>Staff & Passwords</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1272,14 +1785,16 @@ export default function AdminDashboardClient({
             isDarkMode ? "border-[#1E2638] bg-[#0C101C]" : "border-slate-200 bg-slate-50"
           }`}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-xs">
-                AD
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
+                {adminInitials}
               </div>
-              <div>
-                <div className="font-bold text-xs">Master Admin</div>
-                <div className="text-[10px] text-slate-400">Super Administrator</div>
+              <div className="min-w-0">
+                <div className="font-bold text-xs truncate">{adminName}</div>
+                <div className="text-[10px] text-slate-400 truncate">
+                  @{adminUsername} • {adminRoleLabel}
+                </div>
               </div>
             </div>
 
@@ -1312,23 +1827,151 @@ export default function AdminDashboardClient({
               <Menu className="w-5 h-5" />
             </button>
 
-            {/* Global Search Command Bar */}
-            <div className="relative hidden sm:block w-72 lg:w-96">
+            {/* Global Search Command Bar (Ctrl+K / Cmd+K) */}
+            <div ref={globalSearchContainerRef} className="relative hidden sm:block w-72 lg:w-96">
               <input
+                ref={globalSearchRef}
                 type="text"
-                placeholder="Search orders, customers, SKUs... (Ctrl+K)"
+                placeholder="Search orders, customers, products... (Ctrl+K)"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-8 pr-12 py-1.5 rounded-lg text-xs transition border focus:outline-none ${
+                onFocus={() => setShowGlobalSearch(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setShowGlobalSearch(true);
+                }}
+                className={`w-full pl-8 pr-16 py-1.5 rounded-lg text-xs transition border focus:outline-none ${
                   isDarkMode
                     ? "bg-[#141A29] border-[#20293D] text-slate-200 focus:border-indigo-500"
                     : "bg-slate-100 border-slate-200 text-slate-900 focus:border-indigo-600"
                 }`}
               />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-              <span className="absolute right-2.5 top-1.5 text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-400">
-                ⌘K
-              </span>
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setShowGlobalSearch(false);
+                  }}
+                  className="absolute right-2 top-1.5 text-slate-400 hover:text-white cursor-pointer"
+                  title="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <span className="absolute right-2.5 top-1.5 text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-400 pointer-events-none">
+                  ⌘K
+                </span>
+              )}
+
+              {showGlobalSearch && searchQuery.trim().length > 0 && (
+                <div
+                  className={`absolute left-0 right-0 top-full mt-2 rounded-2xl border shadow-2xl z-50 overflow-hidden max-h-[70vh] overflow-y-auto ${
+                    isDarkMode
+                      ? "bg-[#0D121F] border-[#20293D] text-white"
+                      : "bg-white border-slate-200 text-slate-900"
+                  }`}
+                >
+                  {globalSearchResults.total === 0 ? (
+                    <div className="p-4 text-center text-xs text-slate-400">
+                      No matching orders, customers, or products for &ldquo;{searchQuery}&rdquo;
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-800/50 text-xs">
+                      {globalSearchResults.orders.length > 0 && (
+                        <div className="p-2 space-y-1">
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                            Orders ({globalSearchResults.orders.length})
+                          </div>
+                          {globalSearchResults.orders.map((o) => (
+                            <button
+                              key={o.id}
+                              type="button"
+                              onClick={() => {
+                                setSearchQuery(o.orderNumber || o.customerPhone || "");
+                                setActiveMenu("orders");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-indigo-600/20 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-mono font-bold text-indigo-300 truncate">{o.orderNumber}</div>
+                                <div className="text-[11px] text-slate-400 truncate">
+                                  {o.customerName} • {o.customerPhone}
+                                </div>
+                              </div>
+                              <span className="text-[11px] font-bold text-amber-300 shrink-0">
+                                ৳{Number(o.totalAmount || 0).toLocaleString()}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {globalSearchResults.customers.length > 0 && (
+                        <div className="p-2 space-y-1">
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                            Customers ({globalSearchResults.customers.length})
+                          </div>
+                          {globalSearchResults.customers.map((c, idx) => (
+                            <button
+                              key={c.id || c.phone || idx}
+                              type="button"
+                              onClick={() => {
+                                setCustomerSearchQuery(c.phone || c.name || "");
+                                setActiveMenu("customers");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-emerald-600/20 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold truncate">{c.name}</div>
+                                <div className="text-[11px] text-slate-400 font-mono truncate">
+                                  {c.phone} {c.email ? `• ${c.email}` : ""}
+                                </div>
+                              </div>
+                              <span className="text-[10px] text-emerald-300 font-bold shrink-0">
+                                {c.orderCount} orders
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {globalSearchResults.products.length > 0 && (
+                        <div className="p-2 space-y-1">
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                            Products ({globalSearchResults.products.length})
+                          </div>
+                          {globalSearchResults.products.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setProductSearchQuery(p.name || "");
+                                setProductCategoryFilter("all");
+                                setActiveMenu("products");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-amber-500/15 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold truncate">{p.name}</div>
+                                <div className="text-[11px] text-slate-400 truncate">
+                                  {p.category} {p.sku ? `• SKU: ${p.sku}` : ""}
+                                </div>
+                              </div>
+                              <span className="text-[11px] font-bold text-amber-300 shrink-0">
+                                ৳{Number(p.price || 0).toLocaleString()}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1485,13 +2128,15 @@ export default function AdminDashboardClient({
             </div>
 
             {/* New Product Drop CTA */}
-            <button
-              onClick={handleOpenAddProduct}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shadow-indigo-600/30"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Product</span>
-            </button>
+            {canManageCatalog && (
+              <button
+                onClick={handleOpenAddProduct}
+                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shadow-indigo-600/30 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Product</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -1561,17 +2206,27 @@ export default function AdminDashboardClient({
                 >
                   <div className="flex items-center justify-between text-xs text-slate-400">
                     <span className="font-bold uppercase tracking-wider text-[10px]">Net Sales (GMV)</span>
-                    <span className="flex items-center gap-0.5 text-emerald-400 text-[10px] font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                      <TrendingUp className="w-3 h-3" />
-                      <span>+24.8%</span>
+                    <span
+                      className={`flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        gmvGrowth.neutral
+                          ? "bg-slate-500/10 text-slate-300 border-slate-500/20"
+                          : gmvGrowth.positive
+                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                          : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                      }`}
+                    >
+                      <TrendingUp className={`w-3 h-3 ${gmvGrowth.positive ? "" : "rotate-180"}`} />
+                      <span>{gmvGrowth.label}</span>
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black tracking-tight">
-                    ৳{totalGMV.toLocaleString()}.00
+                    ৳{totalGMV.toLocaleString()}
                   </div>
                   <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    <span>100% Verified live orders</span>
+                    <span>
+                      {filteredOrders.length} orders • {rangeLabel}
+                    </span>
                   </div>
                 </div>
 
@@ -1591,10 +2246,12 @@ export default function AdminDashboardClient({
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black tracking-tight text-emerald-400">
-                    ৳{totalCollected.toLocaleString()}.00
+                    ৳{totalCollected.toLocaleString()}
                   </div>
                   <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                    <span>৳70 bKash deposits in bank</span>
+                    <span>
+                      {advancePaidCount} of {filteredOrders.length} orders advance-verified
+                    </span>
                   </div>
                 </div>
 
@@ -1609,11 +2266,11 @@ export default function AdminDashboardClient({
                   <div className="flex items-center justify-between text-xs text-slate-400">
                     <span className="font-bold uppercase tracking-wider text-[10px]">Orders Pipeline</span>
                     <span className="text-[10px] font-bold bg-indigo-500/10 text-indigo-400 px-2 py-0.5 rounded-full border border-indigo-500/20">
-                      Active
+                      {rangeLabel}
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black tracking-tight">
-                    {orders.length} <span className="text-sm font-semibold text-slate-400">Parcels</span>
+                    {filteredOrders.length} <span className="text-sm font-semibold text-slate-400">Parcels</span>
                   </div>
                   <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
                     <span className="text-amber-400 font-bold">{pendingCount} Pending</span>
@@ -1632,22 +2289,32 @@ export default function AdminDashboardClient({
                 >
                   <div className="flex items-center justify-between text-xs text-slate-400">
                     <span className="font-bold uppercase tracking-wider text-[10px]">Avg Order Value (AOV)</span>
-                    <span className="text-[10px] font-bold bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded-full border border-purple-500/20">
-                      +14.2%
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        aovGrowth.neutral
+                          ? "bg-slate-500/10 text-slate-300 border-slate-500/20"
+                          : aovGrowth.positive
+                          ? "bg-purple-500/10 text-purple-300 border-purple-500/20"
+                          : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                      }`}
+                    >
+                      {aovGrowth.label}
                     </span>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black tracking-tight">
                     ৳{avgOrderValue.toLocaleString()}
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Above BD fashion industry avg (৳1,850)
+                    {filteredOrders.length > 0
+                      ? `Across ${filteredOrders.length} order(s) • ${rangeLabel}`
+                      : `No orders in ${rangeLabel.toLowerCase()}`}
                   </div>
                 </div>
               </div>
 
               {/* REVENUE VELOCITY CHART & LOGISTICS TELEMETRY */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* SVG Area Chart */}
+                {/* Live SVG Area Chart */}
                 <div
                   className={`lg:col-span-8 p-5 sm:p-6 rounded-xl border space-y-4 ${
                     isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200 shadow-xs"
@@ -1658,9 +2325,18 @@ export default function AdminDashboardClient({
                       <div className="flex items-center gap-2">
                         <BarChart3 className="w-4 h-4 text-indigo-400" />
                         <h3 className="font-bold text-sm">Revenue & Order Velocity</h3>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 font-bold">
+                          {rangeLabel}
+                        </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Performance analytics across all customer channels
+                        {hoveredChartIdx !== null && chartAnalytics.points[hoveredChartIdx]
+                          ? `${chartAnalytics.points[hoveredChartIdx].label}: ${
+                              chartMetric === "orders"
+                                ? `${chartAnalytics.points[hoveredChartIdx].value} order(s)`
+                                : `৳${chartAnalytics.points[hoveredChartIdx].value.toLocaleString()}`
+                            }`
+                          : "Live telemetry computed from recorded orders (hover points for details)"}
                       </p>
                     </div>
 
@@ -1672,7 +2348,7 @@ export default function AdminDashboardClient({
                     >
                       <button
                         onClick={() => setChartMetric("revenue")}
-                        className={`px-2.5 py-1 rounded-md text-[11px] transition ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] transition cursor-pointer ${
                           chartMetric === "revenue"
                             ? "bg-indigo-600 text-white font-bold shadow-xs"
                             : "text-slate-400 hover:text-white"
@@ -1682,7 +2358,7 @@ export default function AdminDashboardClient({
                       </button>
                       <button
                         onClick={() => setChartMetric("orders")}
-                        className={`px-2.5 py-1 rounded-md text-[11px] transition ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] transition cursor-pointer ${
                           chartMetric === "orders"
                             ? "bg-indigo-600 text-white font-bold shadow-xs"
                             : "text-slate-400 hover:text-white"
@@ -1692,7 +2368,7 @@ export default function AdminDashboardClient({
                       </button>
                       <button
                         onClick={() => setChartMetric("advance")}
-                        className={`px-2.5 py-1 rounded-md text-[11px] transition ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] transition cursor-pointer ${
                           chartMetric === "advance"
                             ? "bg-indigo-600 text-white font-bold shadow-xs"
                             : "text-slate-400 hover:text-white"
@@ -1703,9 +2379,13 @@ export default function AdminDashboardClient({
                     </div>
                   </div>
 
-                  {/* SVG Spline */}
+                  {/* Real SVG Chart */}
                   <div className="h-52 w-full pt-4 flex flex-col justify-end">
-                    <svg viewBox="0 0 600 160" className="w-full h-full overflow-visible">
+                    <svg
+                      viewBox="0 0 600 160"
+                      className="w-full h-full overflow-visible"
+                      onMouseLeave={() => setHoveredChartIdx(null)}
+                    >
                       <defs>
                         <linearGradient id="saasChartGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="#6366F1" stopOpacity="0.4" />
@@ -1713,29 +2393,56 @@ export default function AdminDashboardClient({
                         </linearGradient>
                       </defs>
 
-                      <path
-                        d="M 0,140 Q 60,130 120,95 T 240,40 T 360,85 T 480,50 T 600,105 L 600,160 L 0,160 Z"
-                        fill="url(#saasChartGrad)"
-                      />
+                      {[32, 72, 112, 144].map((gy) => (
+                        <line
+                          key={gy}
+                          x1="16"
+                          y1={gy}
+                          x2="584"
+                          y2={gy}
+                          stroke="currentColor"
+                          className="text-slate-700/30"
+                          strokeDasharray="3 4"
+                        />
+                      ))}
+
+                      <path d={chartAnalytics.areaPath} fill="url(#saasChartGrad)" />
 
                       <path
-                        d="M 0,140 Q 60,130 120,95 T 240,40 T 360,85 T 480,50 T 600,105"
+                        d={chartAnalytics.linePath}
                         fill="none"
                         stroke="#6366F1"
                         strokeWidth="3"
                         strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
 
-                      <circle cx="240" cy="40" r="5" fill="#6366F1" stroke="#0B0F19" strokeWidth="2.5" />
-                      <circle cx="480" cy="50" r="4" fill="#6366F1" stroke="#0B0F19" strokeWidth="2" />
+                      {chartAnalytics.points.map((pt, idx) => (
+                        <g key={idx} onMouseEnter={() => setHoveredChartIdx(idx)} className="cursor-pointer">
+                          <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={hoveredChartIdx === idx ? 6 : pt.value > 0 ? 4.5 : 3}
+                            fill={hoveredChartIdx === idx ? "#F59E0B" : pt.value > 0 ? "#6366F1" : "#475569"}
+                            stroke="#0B0F19"
+                            strokeWidth="2"
+                          />
+                        </g>
+                      ))}
                     </svg>
 
-                    <div className="flex justify-between text-[10px] text-slate-400 font-mono pt-3 border-t border-slate-800/40">
-                      <span>Oct 01</span>
-                      <span>Oct 07</span>
-                      <span>Oct 14</span>
-                      <span>Oct 21</span>
-                      <span>Oct 27 (Peak ৳4,200)</span>
+                    <div className="flex justify-between items-center text-[10px] text-slate-400 font-mono pt-3 border-t border-slate-800/40 gap-2">
+                      {chartAnalytics.axisLabels.map((lbl, idx) => (
+                        <span key={idx}>{lbl}</span>
+                      ))}
+                      <span className="text-amber-400 font-bold">
+                        Peak:{" "}
+                        {chartMetric === "orders"
+                          ? `${chartAnalytics.peakVal} orders`
+                          : `৳${chartAnalytics.peakVal.toLocaleString()}`}
+                        {chartAnalytics.hasData && chartAnalytics.peakLabel ? ` (${chartAnalytics.peakLabel})` : ""}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1752,7 +2459,7 @@ export default function AdminDashboardClient({
                       <h3 className="font-bold text-sm">Fulfillment & Logistics</h3>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Steadfast & Pathao parcel gateway
+                      Courier &amp; payment gateway status ({rangeLabel})
                     </p>
                   </div>
 
@@ -1777,7 +2484,7 @@ export default function AdminDashboardClient({
                     <div className="p-3 rounded-lg bg-slate-800/30 border border-slate-800/50 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-sky-400"></span>
-                        <span className="font-semibold">In Transit (Steadfast)</span>
+                        <span className="font-semibold">In Transit (Courier)</span>
                       </div>
                       <span className="font-bold text-sky-400">{dispatchedCount}</span>
                     </div>
@@ -1791,36 +2498,71 @@ export default function AdminDashboardClient({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-800/40 text-[11px] text-slate-400 flex items-center justify-between">
-                    <span>API Gateway Status:</span>
-                    <span className="text-emerald-400 font-bold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                      <span>Connected (99.8%)</span>
-                    </span>
+                  <div className="pt-3 border-t border-slate-800/40 space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between text-slate-400">
+                      <span>API Gateways:</span>
+                      <span className="font-bold text-slate-200">{configuredGatewaysCount}/4 Configured</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {[
+                        { name: "Steadfast", active: liveGatewayStatus.steadfast, tab: "courier" as const },
+                        { name: "Pathao", active: liveGatewayStatus.pathao, tab: "courier" as const },
+                        { name: "bKash", active: liveGatewayStatus.bkash, tab: "payment" as const },
+                        { name: "Stripe", active: liveGatewayStatus.stripe, tab: "payment" as const },
+                      ].map((gw) => (
+                        <button
+                          key={gw.name}
+                          type="button"
+                          onClick={() => {
+                            if (isSuperAdmin) {
+                              setActiveMenu("settings");
+                              setSettingsTab(gw.tab);
+                            }
+                          }}
+                          title={gw.active ? `${gw.name} API keys configured` : `${gw.name} keys not set`}
+                          className={`px-2 py-1 rounded-md border text-[10px] font-bold flex items-center justify-center gap-1 transition ${
+                            isSuperAdmin ? "cursor-pointer hover:brightness-110" : "cursor-default"
+                          } ${
+                            gw.active
+                              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                              : "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              gw.active ? "bg-emerald-400" : "bg-amber-400"
+                            }`}
+                          />
+                          <span>{gw.name}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* SAAS OPERATIONAL SHORTCUTS */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <button
-                  onClick={() => setShowProductModal(true)}
-                  className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
-                    isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-indigo-500/40" : "bg-white border-slate-200 hover:border-indigo-300 shadow-xs"
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                    <Plus className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs">New Product</div>
-                    <div className="text-[10px] text-slate-400">Deploy inventory drop</div>
-                  </div>
-                </button>
+                {canManageCatalog && (
+                  <button
+                    onClick={handleOpenAddProduct}
+                    className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
+                      isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-indigo-500/40" : "bg-white border-slate-200 hover:border-indigo-300 shadow-xs"
+                    }`}
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                      <Plus className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs">New Product</div>
+                      <div className="text-[10px] text-slate-400">Deploy inventory drop</div>
+                    </div>
+                  </button>
+                )}
 
                 <button
                   onClick={() => setActiveMenu("orders")}
-                  className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
+                  className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
                     isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-sky-500/40" : "bg-white border-slate-200 hover:border-sky-300 shadow-xs"
                   }`}
                 >
@@ -1833,41 +2575,45 @@ export default function AdminDashboardClient({
                   </div>
                 </button>
 
-                <button
-                  onClick={() => {
-                    setActiveMenu("settings");
-                    setSettingsTab("customizer");
-                  }}
-                  className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
-                    isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-purple-500/40" : "bg-white border-slate-200 hover:border-purple-300 shadow-xs"
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
-                    <Palette className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs">Customizer</div>
-                    <div className="text-[10px] text-slate-400">Theme & video control</div>
-                  </div>
-                </button>
+                {isSuperAdmin && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("customizer");
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
+                        isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-purple-500/40" : "bg-white border-slate-200 hover:border-purple-300 shadow-xs"
+                      }`}
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+                        <Palette className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-xs">Customizer</div>
+                        <div className="text-[10px] text-slate-400">Theme & video control</div>
+                      </div>
+                    </button>
 
-                <button
-                  onClick={() => {
-                    setActiveMenu("settings");
-                    setSettingsTab("delivery");
-                  }}
-                  className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
-                    isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-emerald-500/40" : "bg-white border-slate-200 hover:border-emerald-300 shadow-xs"
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs">Fraud Policy</div>
-                    <div className="text-[10px] text-slate-400">Advance ৳70 settings</div>
-                  </div>
-                </button>
+                    <button
+                      onClick={() => {
+                        setActiveMenu("settings");
+                        setSettingsTab("delivery");
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
+                        isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-emerald-500/40" : "bg-white border-slate-200 hover:border-emerald-300 shadow-xs"
+                      }`}
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-xs">Fraud Policy</div>
+                        <div className="text-[10px] text-slate-400">Advance ৳70 settings</div>
+                      </div>
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* RECENT ORDERS TABLE (SAAS STYLE) */}
@@ -1881,7 +2627,7 @@ export default function AdminDashboardClient({
                     <ShoppingBag className="w-4 h-4 text-indigo-400" />
                     <h3 className="font-bold text-sm">Recent Commercial Orders</h3>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">
-                      {orders.length}
+                      {filteredOrders.length} ({rangeLabel})
                     </span>
                   </div>
 
@@ -1934,7 +2680,7 @@ export default function AdminDashboardClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/40">
-                      {orders
+                      {filteredOrders
                         .filter((o) => orderFilterTab === "ALL" || o.orderStatus === orderFilterTab)
                         .slice(0, 6)
                         .map((o) => (
@@ -2013,106 +2759,18 @@ export default function AdminDashboardClient({
           {/* 2. ORDERS VIEW                                       */}
           {/* ==================================================== */}
           {activeMenu === "orders" && (
-            <div
-              className={`p-5 rounded-xl border space-y-4 ${
-                isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200 shadow-xs"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800/40">
-                <div>
-                  <h2 className="text-lg font-black">All Orders & Courier Dispatch</h2>
-                  <p className="text-xs text-slate-400">
-                    Book orders with Steadfast & Pathao APIs with 1 click
-                  </p>
-                </div>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="Search by customer name, phone, order #..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={`w-72 pl-9 pr-3.5 py-2 rounded-lg text-xs border focus:outline-none ${
-                      isDarkMode
-                        ? "bg-[#0C101C] border-[#1E2638] text-white focus:border-indigo-500"
-                        : "bg-slate-100 border-slate-200 text-slate-900 focus:border-indigo-600"
-                    }`}
-                  />
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr
-                      className={`border-b text-slate-400 uppercase font-bold text-[10px] tracking-wider ${
-                        isDarkMode ? "bg-[#0C101C] border-[#1E2638]" : "bg-slate-50 border-slate-200"
-                      }`}
-                    >
-                      <th className="py-3 px-4">Order ID</th>
-                      <th className="py-3 px-4">Customer Details</th>
-                      <th className="py-3 px-4">Destination</th>
-                      <th className="py-3 px-4">Total</th>
-                      <th className="py-3 px-4">Advance Paid</th>
-                      <th className="py-3 px-4">Due on Delivery</th>
-                      <th className="py-3 px-4">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/40">
-                    {orders
-                      .filter(
-                        (o) =>
-                          (o.customerName && o.customerName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                          (o.orderNumber && o.orderNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                          (o.customerPhone && o.customerPhone.includes(searchQuery))
-                      )
-                      .map((o) => (
-                        <tr key={o.id} className={`transition ${isDarkMode ? "hover:bg-[#182035]" : "hover:bg-slate-50"}`}>
-                          <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
-                            {o.orderNumber}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold">{o.customerName}</div>
-                            <div className="text-[11px] text-slate-400">{o.customerPhone}</div>
-                            <div className="text-[10px] text-slate-500 truncate max-w-xs">{o.address}</div>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold text-[10px]">
-                              {o.destination === "INSIDE_DHAKA" ? "ঢাকা" : "ঢাকার বাইরে"}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-bold">
-                            ৳{o.totalAmount.toLocaleString()}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              ৳{o.advanceAmount} Paid
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-300">
-                            ৳{(o.totalAmount - o.advanceAmount).toLocaleString()}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            {o.orderStatus !== "DISPATCHED" && o.orderStatus !== "DELIVERED" ? (
-                              <button
-                                onClick={() => handleDispatch(o.id, "STEADFAST")}
-                                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-xs"
-                              >
-                                Book Steadfast
-                              </button>
-                            ) : (
-                              <span className="text-emerald-400 font-bold text-xs inline-flex items-center gap-1">
-                                <CheckCircle className="w-3.5 h-3.5" />
-                                <span>Dispatched ({o.courierTrackingCode || "Courier"})</span>
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AdminOrdersTab
+              orders={orders}
+              isDarkMode={isDarkMode}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              storeName={`${settings["store_name"] || "Rayyan"} ${settings["store_name_highlight"] ?? "Cart"}`.trim()}
+              storePhone={settings["contact_whatsapp"] || "+8801570243305"}
+              storeAddress={settings["contact_address"] || "Dhaka, Bangladesh"}
+              onDispatch={handleDispatch}
+              onUpdateOrder={handleUpdateOrder}
+              onToast={showToast}
+            />
           )}
 
           {/* ==================================================== */}
@@ -2153,13 +2811,15 @@ export default function AdminDashboardClient({
                       Optimize product titles, descriptions, pricing, pictures, stock, variations &amp; Google SEO
                     </p>
                   </div>
-                  <button
-                    onClick={handleOpenAddProduct}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold text-xs flex items-center gap-1.5 transition shadow-lg shadow-indigo-600/30 active:scale-95 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add New Product</span>
-                  </button>
+                  {canManageCatalog && (
+                    <button
+                      onClick={handleOpenAddProduct}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold text-xs flex items-center gap-1.5 transition shadow-lg shadow-indigo-600/30 active:scale-95 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add New Product</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Quick Stats Bar */}
@@ -2235,54 +2895,56 @@ export default function AdminDashboardClient({
                 </div>
 
                 {/* Bulk Actions Toolbar */}
-                <div className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-all ${
-                  selectedProductIds.length > 0 
-                    ? "bg-red-950/40 border-red-500/40 shadow-lg" 
-                    : isDarkMode ? "bg-[#0C101C] border-[#1E2638]" : "bg-white border-slate-200"
-                }`}>
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => handleSelectAllFilteredProducts(filteredCatalog.map((p) => p.id))}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer flex items-center gap-2 border border-slate-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={filteredCatalog.length > 0 && filteredCatalog.every((p) => selectedProductIds.includes(p.id))}
-                        onChange={() => {}}
-                        className="w-3.5 h-3.5 rounded text-indigo-600 pointer-events-none accent-indigo-600"
-                      />
-                      <span>
-                        {filteredCatalog.length > 0 && filteredCatalog.every((p) => selectedProductIds.includes(p.id))
-                          ? "Deselect All"
-                          : `Select All (${filteredCatalog.length})`}
-                      </span>
-                    </button>
+                {canManageCatalog && (
+                  <div className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-all ${
+                    selectedProductIds.length > 0 
+                      ? "bg-red-950/40 border-red-500/40 shadow-lg" 
+                      : isDarkMode ? "bg-[#0C101C] border-[#1E2638]" : "bg-white border-slate-200"
+                  }`}>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => handleSelectAllFilteredProducts(filteredCatalog.map((p) => p.id))}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer flex items-center gap-2 border border-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={filteredCatalog.length > 0 && filteredCatalog.every((p) => selectedProductIds.includes(p.id))}
+                          onChange={() => {}}
+                          className="w-3.5 h-3.5 rounded text-indigo-600 pointer-events-none accent-indigo-600"
+                        />
+                        <span>
+                          {filteredCatalog.length > 0 && filteredCatalog.every((p) => selectedProductIds.includes(p.id))
+                            ? "Deselect All"
+                            : `Select All (${filteredCatalog.length})`}
+                        </span>
+                      </button>
+                      {selectedProductIds.length > 0 && (
+                        <span className="text-xs font-bold text-amber-400">
+                          {selectedProductIds.length} product(s) selected
+                        </span>
+                      )}
+                    </div>
+
                     {selectedProductIds.length > 0 && (
-                      <span className="text-xs font-bold text-amber-400">
-                        {selectedProductIds.length} product(s) selected
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setSelectedProductIds([])}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={handleBulkDeleteProducts}
+                          disabled={isBulkDeleting}
+                          className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-red-600/30 cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{isBulkDeleting ? "Deleting..." : `Delete Selected (${selectedProductIds.length})`}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
-
-                  {selectedProductIds.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setSelectedProductIds([])}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleBulkDeleteProducts}
-                        disabled={isBulkDeleting}
-                        className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-red-600/30 cursor-pointer disabled:opacity-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>{isBulkDeleting ? "Deleting..." : `Delete Selected (${selectedProductIds.length})`}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                )}
 
                 {/* Catalog Grid */}
                 {filteredCatalog.length === 0 ? (
@@ -2401,13 +3063,15 @@ export default function AdminDashboardClient({
 
                           {/* Action Buttons Toolbar */}
                           <div className="pt-3 mt-3 border-t border-slate-800/60 flex items-center justify-between gap-1.5">
-                            <button
-                              onClick={() => handleOpenEditProduct(p)}
-                              className="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm cursor-pointer"
-                            >
-                              <Sliders className="w-3.5 h-3.5" />
-                              <span>Edit &amp; Optimize</span>
-                            </button>
+                            {canManageCatalog && (
+                              <button
+                                onClick={() => handleOpenEditProduct(p)}
+                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm cursor-pointer"
+                              >
+                                <Sliders className="w-3.5 h-3.5" />
+                                <span>Edit &amp; Optimize</span>
+                              </button>
+                            )}
 
                             <a
                               href={`/product/${p.slug}`}
@@ -2419,13 +3083,15 @@ export default function AdminDashboardClient({
                               <ExternalLink className="w-4 h-4" />
                             </a>
 
-                            <button
-                              onClick={() => handleDeleteProduct(p.id, p.name)}
-                              className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 hover:text-red-300 border border-red-500/20 transition cursor-pointer"
-                              title="Delete Product"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canManageCatalog && (
+                              <button
+                                onClick={() => handleDeleteProduct(p.id, p.name)}
+                                className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 hover:text-red-300 border border-red-500/20 transition cursor-pointer"
+                                title="Delete Product"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -2464,13 +3130,15 @@ export default function AdminDashboardClient({
                   </p>
                 </div>
 
-                <button
-                  onClick={handleOpenAddCategory}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shadow-indigo-600/30"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>+ Add Collection</span>
-                </button>
+                {isSuperAdmin && (
+                  <button
+                    onClick={handleOpenAddCategory}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shadow-indigo-600/30 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Add Collection</span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2507,20 +3175,24 @@ export default function AdminDashboardClient({
                           >
                             View ↗
                           </Link>
-                          <button
-                            onClick={() => handleOpenEditCategory(c)}
-                            className="text-slate-400 hover:text-white"
-                            title="Edit Collection"
-                          >
-                            <Settings className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCategory(c.id)}
-                            className="text-slate-400 hover:text-red-400"
-                            title="Delete Collection"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isSuperAdmin && (
+                            <>
+                              <button
+                                onClick={() => handleOpenEditCategory(c)}
+                                className="text-slate-400 hover:text-white cursor-pointer"
+                                title="Edit Collection"
+                              >
+                                <Settings className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteCategory(c.id, c.name)}
+                                className="text-slate-400 hover:text-red-400 cursor-pointer"
+                                title="Delete Collection"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2534,7 +3206,12 @@ export default function AdminDashboardClient({
           {/* 6. CUSTOMERS CRM & LTV RETENTION                      */}
           {/* ==================================================== */}
           {activeMenu === "customers" && (
-            <AdminCustomersTab customersList={customersList} isDarkMode={isDarkMode} />
+            <AdminCustomersTab
+              customersList={customersList}
+              isDarkMode={isDarkMode}
+              searchQuery={customerSearchQuery}
+              onSearchChange={setCustomerSearchQuery}
+            />
           )}
 
           {/* ==================================================== */}
@@ -2564,7 +3241,7 @@ export default function AdminDashboardClient({
           {/* ==================================================== */}
           {/* 8. SETTINGS & STOREFRONT CUSTOMIZER                  */}
           {/* ==================================================== */}
-          {(activeMenu === "settings" || activeMenu === "hero" || activeMenu === "announcement") && (
+          {(activeMenu === "settings" || activeMenu === "hero" || activeMenu === "announcement") && isSuperAdmin && (
             <AdminSettingsTab
               isDarkMode={isDarkMode}
               settings={settings}
@@ -2590,12 +3267,12 @@ export default function AdminDashboardClient({
           {/* ==================================================== */}
           {/* PAGES & LANDING FUNNELS                              */}
           {/* ==================================================== */}
-          {activeMenu === "pages" && <AdminPagesTab isDarkMode={isDarkMode} />}
+          {activeMenu === "pages" && canManageCatalog && <AdminPagesTab isDarkMode={isDarkMode} />}
 
           {/* ==================================================== */}
           {/* THEME STUDIO (STOREFRONT CUSTOMIZER)                 */}
           {/* ==================================================== */}
-          {activeMenu === "theme-studio" && (
+          {activeMenu === "theme-studio" && isSuperAdmin && (
             <ThemeStudio
               initialConfig={parseThemeConfig(settings["storefront_theme_config"])}
               initialTab={themeStudioTab}
@@ -2608,7 +3285,7 @@ export default function AdminDashboardClient({
           {/* ==================================================== */}
           {/* MEDIA LIBRARY & CREATIVE ASSETS                      */}
           {/* ==================================================== */}
-          {activeMenu === "media" && (
+          {activeMenu === "media" && canManageCatalog && (
             <AdminMediaTab
               initialMediaAssets={initialMediaAssets}
               isDarkMode={isDarkMode}
@@ -2619,7 +3296,7 @@ export default function AdminDashboardClient({
           {/* ==================================================== */}
           {/* 9. TEAM & PASSWORDS                                  */}
           {/* ==================================================== */}
-          {activeMenu === "team" && (
+          {activeMenu === "team" && isSuperAdmin && (
             <div
               className={`p-5 rounded-xl border space-y-4 ${
                 isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200 shadow-xs"
@@ -3160,7 +3837,8 @@ export default function AdminDashboardClient({
                   >
                     <option value="SUPER_ADMIN">Super Admin</option>
                     <option value="MANAGER">Store Manager</option>
-                    <option value="DISPATCH">Fulfillment & Courier</option>
+                    <option value="DISPATCH">Fulfillment &amp; Courier</option>
+                    <option value="SUPPORT">Customer Support</option>
                   </select>
                 </div>
               </div>
@@ -3263,6 +3941,150 @@ export default function AdminDashboardClient({
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* MODAL 4: IN-APP CONFIRMATION DIALOG */}
+      {confirmDialog && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div
+            className={`border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl ${
+              isDarkMode ? "bg-[#131929] border-[#1E2638] text-white" : "bg-white border-slate-200 text-slate-900"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    confirmDialog.danger
+                      ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                      : "bg-indigo-500/15 text-indigo-400 border border-indigo-500/30"
+                  }`}
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm">{confirmDialog.title}</h3>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{confirmDialog.message}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmDialog(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800/40 text-xs">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmDialog(null)}
+                className="px-4 py-2 rounded-lg border border-slate-700 text-slate-300 font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  setConfirmBusy(true);
+                  try {
+                    await confirmDialog.onConfirm();
+                  } finally {
+                    setConfirmBusy(false);
+                    setConfirmDialog(null);
+                  }
+                }}
+                className={`px-4 py-2 rounded-lg text-white font-bold cursor-pointer disabled:opacity-50 ${
+                  confirmDialog.danger
+                    ? "bg-rose-600 hover:bg-rose-500"
+                    : "bg-indigo-600 hover:bg-indigo-500"
+                }`}
+              >
+                {confirmBusy ? "Processing..." : confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: MANUAL COURIER TRACKING INPUT */}
+      {manualDispatchModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmManualDispatch}
+            className={`border rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl ${
+              isDarkMode ? "bg-[#131929] border-[#1E2638] text-white" : "bg-white border-slate-200 text-slate-900"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm">Manual {manualDispatchModal.courierName} Dispatch</h3>
+                <p className="text-xs text-amber-300/90 mt-1">{manualDispatchModal.reason}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManualDispatchModal(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="block text-slate-300 font-semibold">
+                Enter {manualDispatchModal.courierName} Tracking Code *
+              </label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={manualTrackingCode}
+                onChange={(e) => setManualTrackingCode(e.target.value)}
+                placeholder="e.g. SF-10294857"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800/40 text-xs">
+              <button
+                type="button"
+                onClick={() => setManualDispatchModal(null)}
+                className="px-4 py-2 rounded-lg border border-slate-700 text-slate-300 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingManualDispatch}
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {submittingManualDispatch ? "Saving..." : "Mark Dispatched"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* IN-APP TOAST NOTIFICATION */}
+      {adminToast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border shadow-2xl text-xs font-bold flex items-center gap-2.5 backdrop-blur-md ${
+            adminToast.type === "ok"
+              ? "bg-emerald-950/95 border-emerald-500/40 text-emerald-200"
+              : "bg-rose-950/95 border-rose-500/40 text-rose-200"
+          }`}
+        >
+          {adminToast.type === "ok" ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{adminToast.text}</span>
         </div>
       )}
     </div>

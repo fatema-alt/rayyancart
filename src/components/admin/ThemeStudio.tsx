@@ -61,6 +61,7 @@ export default function ThemeStudio({
   }, [initialTab]);
 
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
+  const [warningMsg, setWarningMsg] = useState("");
 
   // Brand Presets
   const applyPreset = (preset: "purple" | "wine" | "royal" | "emerald" | "cyber") => {
@@ -184,7 +185,8 @@ export default function ThemeStudio({
 
   const removeSlide = (idx: number) => {
     if (config.hero.slides.length <= 1) {
-      alert("কমপক্ষে একটি স্লাইড অবশ্যই থাকতে হবে!");
+      setWarningMsg("কমপক্ষে একটি স্লাইড অবশ্যই থাকতে হবে!");
+      setTimeout(() => setWarningMsg(""), 3500);
       return;
     }
     setConfig((prev) => ({
@@ -259,6 +261,12 @@ export default function ThemeStudio({
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-2 animate-fadeIn">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <span>{saveSuccessMsg} — ওয়েবসাইটে এখনই লাইভ দৃশ্যমান!</span>
+        </div>
+      )}
+
+      {warningMsg && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-2">
+          <span>{warningMsg}</span>
         </div>
       )}
 

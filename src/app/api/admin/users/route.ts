@@ -4,6 +4,8 @@ import { hashPassword } from "@/lib/auth";
 import { requireAdmin } from "@/lib/adminGuard";
 import { logAdminAction } from "@/lib/audit";
 
+const ALLOWED_ADMIN_ROLES = new Set(["SUPER_ADMIN", "MANAGER", "SUPPORT", "DISPATCH"]);
+
 // GET all admin users
 export async function GET(req: NextRequest) {
   try {
@@ -65,13 +67,21 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = await hashPassword(String(password));
 
+    const normalizedRole = String(role || "MANAGER").trim().toUpperCase();
+    if (!ALLOWED_ADMIN_ROLES.has(normalizedRole)) {
+      return NextResponse.json(
+        { message: "অবৈধ রোল নির্বাচন করা হয়েছে।" },
+        { status: 400 }
+      );
+    }
+
     const newUser = await prisma.adminUser.create({
       data: {
         name: String(name).trim(),
         username: cleanUsername,
         password: hashedPassword,
         email: email ? String(email).trim() : null,
-        role: role || "MANAGER",
+        role: normalizedRole,
         isActive: true,
       },
       select: {
@@ -120,7 +130,13 @@ export async function PATCH(req: NextRequest) {
       }
       dataToUpdate.password = await hashPassword(String(password).trim());
     }
-    if (role) dataToUpdate.role = role;
+    if (role) {
+      const normalizedRole = String(role).trim().toUpperCase();
+      if (!ALLOWED_ADMIN_ROLES.has(normalizedRole)) {
+        return NextResponse.json({ message: "Invalid role" }, { status: 400 });
+      }
+      dataToUpdate.role = normalizedRole;
+    }
     if (typeof isActive === "boolean") dataToUpdate.isActive = isActive;
     if (name) dataToUpdate.name = String(name).trim();
 

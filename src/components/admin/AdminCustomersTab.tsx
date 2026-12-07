@@ -1,14 +1,29 @@
 "use client";
 
-import { Users, PhoneCall } from "lucide-react";
+import { Users, PhoneCall, Search, X } from "lucide-react";
 
 export default function AdminCustomersTab({
   customersList,
   isDarkMode,
+  searchQuery = "",
+  onSearchChange,
 }: {
   customersList: any[];
   isDarkMode: boolean;
+  searchQuery?: string;
+  onSearchChange?: (val: string) => void;
 }) {
+  const q = searchQuery.trim().toLowerCase();
+  const filteredCustomers = !q
+    ? customersList
+    : customersList.filter(
+        (c) =>
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.phone && String(c.phone).toLowerCase().includes(q)) ||
+          (c.email && c.email.toLowerCase().includes(q)) ||
+          (c.city && c.city.toLowerCase().includes(q))
+      );
+
   return (
     <div
       className={`p-5 rounded-xl border space-y-4 ${
@@ -20,18 +35,47 @@ export default function AdminCustomersTab({
           <h2 className="text-lg font-black">Customer CRM &amp; Retention (LTV)</h2>
           <p className="text-xs text-slate-400">Complete customer directory, repeat order analytics, and 1-click WhatsApp follow-ups</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onSearchChange && (
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Filter customers..."
+                className={`h-8 pl-8 pr-7 rounded-lg border text-xs focus:outline-none ${
+                  isDarkMode
+                    ? "bg-[#0C101C] border-[#1E2638] text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-900"
+                }`}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
           <span className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
-            Total Registered Customers: {customersList.length}
+            Showing {filteredCustomers.length} of {customersList.length}
           </span>
         </div>
       </div>
 
-      {customersList.length === 0 ? (
+      {filteredCustomers.length === 0 ? (
         <div className="text-center py-12 space-y-2">
           <Users className="w-8 h-8 text-slate-500 mx-auto" />
-          <p className="text-sm font-bold">No Customers Recorded Yet</p>
-          <p className="text-xs text-slate-400">Customers who register or place orders will appear here automatically.</p>
+          <p className="text-sm font-bold">{customersList.length === 0 ? "No Customers Recorded Yet" : "No Matching Customers"}</p>
+          <p className="text-xs text-slate-400">
+            {customersList.length === 0
+              ? "Customers who register or place orders will appear here automatically."
+              : "Try adjusting your customer search filter."}
+          </p>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -51,7 +95,7 @@ export default function AdminCustomersTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/40">
-              {customersList.map((c, i) => {
+              {filteredCustomers.map((c, i) => {
                 const isVip = c.orderCount > 1 || c.totalSpent > 3000;
                 const waMsg = encodeURIComponent(`আসসালামু আলাইকুম ${c.name} ভাই/আপু, RayyanCart Atelier এর পক্ষ থেকে শুভেচ্ছা!`);
 

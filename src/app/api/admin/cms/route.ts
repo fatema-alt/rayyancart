@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/adminGuard";
 import { revalidateStorefrontCache } from "@/lib/settingsStore";
+import { parsePageDocument } from "@/lib/pageBuilder";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
@@ -62,6 +63,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Slug and title required" }, { status: 400 });
     }
 
+    const serializedContent =
+      typeof body.content === "string" ? body.content : JSON.stringify(body.content || []);
+    const existingPage = await prisma.cmsPage.findUnique({ where: { slug } });
+    if (existingPage && parsePageDocument(existingPage.content) && !parsePageDocument(serializedContent)) {
+      return NextResponse.json(
+        {
+          error:
+            "This page is managed by Visual Page Builder. Edit it inside /admin/builder so visual blocks are preserved.",
+        },
+        { status: 400 }
+      );
+    }
+
     const page = await prisma.cmsPage.upsert({
       where: { slug },
       update: {
@@ -71,7 +85,7 @@ export async function POST(req: NextRequest) {
         subtitleBn: body.subtitleBn || null,
         badge: body.badge || null,
         badgeBn: body.badgeBn || null,
-        content: typeof body.content === "string" ? body.content : JSON.stringify(body.content || []),
+        content: serializedContent,
         contentBn: body.contentBn || null,
         metaTitle: body.metaTitle || null,
         metaDesc: body.metaDesc || null,
@@ -85,7 +99,7 @@ export async function POST(req: NextRequest) {
         subtitleBn: body.subtitleBn || null,
         badge: body.badge || null,
         badgeBn: body.badgeBn || null,
-        content: typeof body.content === "string" ? body.content : JSON.stringify(body.content || []),
+        content: serializedContent,
         contentBn: body.contentBn || null,
         metaTitle: body.metaTitle || null,
         metaDesc: body.metaDesc || null,

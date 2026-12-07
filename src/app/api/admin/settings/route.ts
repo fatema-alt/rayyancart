@@ -46,12 +46,14 @@ export async function POST(req: NextRequest) {
       updatedKeys.push(key);
     }
 
-    // Keep normalized Category table synced when store_categories is saved
+    // Keep normalized Category table synced (including removals) when store_categories is saved
     if (typeof settings["store_categories"] === "string") {
       const parsed = parseCategories(settings["store_categories"]);
+      const keepSlugs: string[] = [];
       for (let i = 0; i < parsed.length; i++) {
         const c = parsed[i];
         if (!c?.slug || !c?.name) continue;
+        keepSlugs.push(c.slug);
         await prisma.category.upsert({
           where: { slug: c.slug },
           update: {
@@ -70,6 +72,13 @@ export async function POST(req: NextRequest) {
             isActive: true,
           },
         });
+      }
+      if (keepSlugs.length > 0) {
+        await prisma.category.deleteMany({
+          where: { slug: { notIn: keepSlugs } },
+        });
+      } else {
+        await prisma.category.deleteMany({});
       }
     }
 

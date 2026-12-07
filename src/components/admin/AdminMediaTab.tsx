@@ -14,6 +14,7 @@ import {
   X,
   RefreshCw,
   CheckCircle,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function AdminMediaTab({
@@ -58,9 +59,16 @@ export default function AdminMediaTab({
   const [mediaCatInput, setMediaCatInput] = useState("PRODUCT");
   const [mediaFilterTab, setMediaFilterTab] = useState<"ALL" | "IMAGE" | "VIDEO" | "SVG" | "GIF" | "LOTTIE">("ALL");
   const [mediaSearch, setMediaSearch] = useState("");
-  const [mediaToastMsg, setMediaToastMsg] = useState("");
+  const [mediaToast, setMediaToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [previewMediaItem, setPreviewMediaItem] = useState<any | null>(null);
+  const [assetToDelete, setAssetToDelete] = useState<any | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+
+  const showToast = (type: "ok" | "err", text: string) => {
+    setMediaToast({ type, text });
+    setTimeout(() => setMediaToast(null), 3000);
+  };
 
   const filteredMediaList = useMemo(() => {
     return mediaAssets.filter((asset) => {
@@ -82,8 +90,7 @@ export default function AdminMediaTab({
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       const fullUrl = url.startsWith("http") ? url : `${window.location.origin}${url}`;
       navigator.clipboard.writeText(fullUrl);
-      setMediaToastMsg("Media URL copied to clipboard!");
-      setTimeout(() => setMediaToastMsg(""), 2500);
+      showToast("ok", "Media URL copied to clipboard!");
     }
   };
 
@@ -93,7 +100,7 @@ export default function AdminMediaTab({
     try {
       if (mediaMode === "upload") {
         if (!mediaUploadFile) {
-          alert("Please select a file to upload.");
+          showToast("err", "Please select a file to upload.");
           setIsUploadingMedia(false);
           return;
         }
@@ -112,12 +119,13 @@ export default function AdminMediaTab({
           setShowMediaModal(false);
           setMediaUploadFile(null);
           setMediaTitleInput("");
+          showToast("ok", "Media asset uploaded!");
         } else {
-          alert(data.message || "Upload failed");
+          showToast("err", data.message || "Upload failed");
         }
       } else {
         if (!mediaUrlInput.trim()) {
-          alert("Please enter a media URL.");
+          showToast("err", "Please enter a media URL.");
           setIsUploadingMedia(false);
           return;
         }
@@ -137,29 +145,45 @@ export default function AdminMediaTab({
           setShowMediaModal(false);
           setMediaUrlInput("");
           setMediaTitleInput("");
+          showToast("ok", "Media URL asset saved!");
         } else {
-          alert(data.message || "Failed to save URL asset");
+          showToast("err", data.message || "Failed to save URL asset");
         }
       }
     } catch (err: any) {
-      alert("Error saving media asset: " + err.message);
+      showToast("err", "Error saving media asset: " + err.message);
     } finally {
       setIsUploadingMedia(false);
     }
   };
 
-  const handleDeleteMedia = async (assetId: string) => {
-    if (!confirm("Are you sure you want to delete this media asset?")) return;
+  const handleDeleteMedia = (assetId: string) => {
+    const found = mediaAssets.find((a) => a.id === assetId);
+    if (found) setAssetToDelete(found);
+  };
+
+  const confirmDeleteMedia = async () => {
+    if (!assetToDelete || deletingAsset) return;
+    setDeletingAsset(true);
     try {
       const res = await fetch("/api/admin/media", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: assetId }),
+        body: JSON.stringify({ id: assetToDelete.id }),
       });
       if (res.ok) {
-        updateAssets(mediaAssets.filter((a) => a.id !== assetId));
+        updateAssets(mediaAssets.filter((a) => a.id !== assetToDelete.id));
+        setAssetToDelete(null);
+        showToast("ok", "Media asset deleted.");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast("err", data.message || "Failed to delete media asset.");
       }
-    } catch {}
+    } catch {
+      showToast("err", "Failed to delete media asset.");
+    } finally {
+      setDeletingAsset(false);
+    }
   };
 
   return (
@@ -645,10 +669,66 @@ export default function AdminMediaTab({
         </div>
       )}
 
-      {mediaToastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-purple-900/90 text-white border border-purple-400/40 shadow-2xl backdrop-blur-md flex items-center gap-2.5 animate-bounce">
-          <CheckCircle className="w-4 h-4 text-emerald-400" />
-          <span className="text-xs font-bold">{mediaToastMsg}</span>
+      {assetToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#160B28] border border-rose-500/40 rounded-2xl shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-rose-300 shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Delete Media Asset?</h3>
+                  <p className="text-xs text-purple-200/80 mt-0.5">
+                    This permanently deletes &ldquo;{assetToDelete.title}&rdquo;.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAsset}
+                onClick={() => setAssetToDelete(null)}
+                className="p-1 rounded hover:bg-white/10 text-purple-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-purple-500/20 text-xs">
+              <button
+                type="button"
+                disabled={deletingAsset}
+                onClick={() => setAssetToDelete(null)}
+                className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-purple-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAsset}
+                onClick={confirmDeleteMedia}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {deletingAsset ? "Deleting..." : "Delete Asset"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mediaToast && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md flex items-center gap-2.5 ${
+            mediaToast.type === "ok"
+              ? "bg-purple-900/95 text-white border-purple-400/40"
+              : "bg-rose-950/95 text-rose-100 border-rose-500/40"
+          }`}
+        >
+          {mediaToast.type === "ok" ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span className="text-xs font-bold">{mediaToast.text}</span>
         </div>
       )}
     </div>
