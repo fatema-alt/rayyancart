@@ -66,9 +66,7 @@ export default function ThemeStudio({
 
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [warningMsg, setWarningMsg] = useState("");
-  const [mediaPickerTarget, setMediaPickerTarget] = useState<
-    { type: "slide" } | { type: "bento"; index: number } | null
-  >(null);
+  const [showSlideMediaPicker, setShowSlideMediaPicker] = useState(false);
 
   // Brand Presets
   const applyPreset = (preset: "purple" | "wine" | "royal" | "emerald" | "cyber") => {
@@ -560,10 +558,10 @@ export default function ThemeStudio({
                 />
               </div>
 
-              {/* Hero Focal Image */}
+              {/* Slide Background Image */}
               <div className="md:col-span-2">
                 <label className="block text-slate-400 mb-1 font-bold">
-                  হিরো ফোকাল ইমেজ (Hero Focal Image)
+                  স্লাইড ব্যাকগ্রাউন্ড ছবি (Slide Background Image URL)
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <input
@@ -575,7 +573,7 @@ export default function ThemeStudio({
                   />
                   <button
                     type="button"
-                    onClick={() => setMediaPickerTarget({ type: "slide" })}
+                    onClick={() => setShowSlideMediaPicker(true)}
                     className="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -596,204 +594,6 @@ export default function ThemeStudio({
                   placeholder="e.g. Win Brand New Scooty"
                 />
               </div>
-            </div>
-          </div>
-
-          {/* Social Proof Card & Quick Pills */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-            <div className="border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-black text-white">হিরো ডানদিকের সোশ্যাল প্রুফ কার্ড ও কুইক পিলস</h3>
-              <p className="text-xs text-slate-400">25K+ কাস্টমার কার্ড এবং ২×২ কুইক ক্যাটাগরি লিংক</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block text-slate-400 mb-1 font-bold">Stat Number</label>
-                <input
-                  type="text"
-                  value={config.hero.statsCount ?? "25K+"}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, hero: { ...prev.hero, statsCount: e.target.value } }))
-                  }
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1 font-bold">Stat Label</label>
-                <input
-                  type="text"
-                  value={config.hero.statsLabel ?? ""}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, hero: { ...prev.hero, statsLabel: e.target.value } }))
-                  }
-                  placeholder="Happy Customers and Growing"
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1 font-bold">Rating Text</label>
-                <input
-                  type="text"
-                  value={config.hero.statsRatingText ?? ""}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, hero: { ...prev.hero, statsRatingText: e.target.value } }))
-                  }
-                  placeholder="4.9★ Verified Reviews"
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1 font-bold">Card Arrow Link</label>
-                <input
-                  type="text"
-                  value={config.hero.statsLink ?? "#catalogue"}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, hero: { ...prev.hero, statsLink: e.target.value } }))
-                  }
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300">Quick Pills (up to 4 — leave empty to use live categories)</span>
-                {(config.hero.quickLinks || []).length < 4 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        hero: {
-                          ...prev.hero,
-                          quickLinks: [...(prev.hero.quickLinks || []), { label: "Category", href: "#catalogue" }],
-                        },
-                      }))
-                    }
-                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer"
-                  >
-                    + Add Pill
-                  </button>
-                )}
-              </div>
-              {(config.hero.quickLinks || []).map((ql, idx) => (
-                <div key={idx} className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
-                  <input
-                    type="text"
-                    value={ql.label}
-                    onChange={(e) => {
-                      const next = [...(config.hero.quickLinks || [])];
-                      next[idx] = { ...next[idx], label: e.target.value };
-                      setConfig((prev) => ({ ...prev, hero: { ...prev.hero, quickLinks: next } }));
-                    }}
-                    placeholder="Label"
-                    className="sm:col-span-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
-                  />
-                  <input
-                    type="text"
-                    value={ql.href}
-                    onChange={(e) => {
-                      const next = [...(config.hero.quickLinks || [])];
-                      next[idx] = { ...next[idx], href: e.target.value };
-                      setConfig((prev) => ({ ...prev, hero: { ...prev.hero, quickLinks: next } }));
-                    }}
-                    placeholder="/category/baby"
-                    className="sm:col-span-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        hero: {
-                          ...prev.hero,
-                          quickLinks: (prev.hero.quickLinks || []).filter((_, i) => i !== idx),
-                        },
-                      }))
-                    }
-                    className="px-3 py-2 rounded-lg bg-rose-500/15 text-rose-300 font-bold cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Bottom 3 Bento Highlight Cards */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-            <div className="border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-black text-white">হিরো নিচের ৩টি হাইলাইট কার্ড (Bento Cards)</h3>
-              <p className="text-xs text-slate-400">প্রতিটি কার্ডের শিরোনাম, বাটন, লিংক ও ছবি পরিবর্তন করুন</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              {[0, 1, 2].map((idx) => {
-                const cards = config.hero.bentoCards || [];
-                const card = cards[idx] || { id: `bento-${idx + 1}`, eyebrow: "", title: "", subtitle: "", cta: "", href: "", img: "" };
-                const updateBento = (field: string, value: string) => {
-                  const next = [0, 1, 2].map(
-                    (i) => cards[i] || { id: `bento-${i + 1}`, eyebrow: "", title: "", subtitle: "", cta: "", href: "", img: "" }
-                  );
-                  next[idx] = { ...next[idx], [field]: value };
-                  setConfig((prev) => ({ ...prev, hero: { ...prev.hero, bentoCards: next } }));
-                };
-                return (
-                  <div key={idx} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
-                    <div className="font-bold text-amber-300">Highlight Card #{idx + 1}</div>
-                    <input
-                      type="text"
-                      value={card.eyebrow}
-                      onChange={(e) => updateBento("eyebrow", e.target.value)}
-                      placeholder="Eyebrow (e.g. Premium Quality)"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
-                    />
-                    <input
-                      type="text"
-                      value={card.title}
-                      onChange={(e) => updateBento("title", e.target.value)}
-                      placeholder="Title"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-bold"
-                    />
-                    <input
-                      type="text"
-                      value={card.subtitle || ""}
-                      onChange={(e) => updateBento("subtitle", e.target.value)}
-                      placeholder="Subtitle (optional)"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={card.cta}
-                        onChange={(e) => updateBento("cta", e.target.value)}
-                        placeholder="Button Text"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
-                      />
-                      <input
-                        type="text"
-                        value={card.href}
-                        onChange={(e) => updateBento("href", e.target.value)}
-                        placeholder="Link URL"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={card.img}
-                      onChange={(e) => updateBento("img", e.target.value)}
-                      placeholder="Image URL"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono text-[11px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setMediaPickerTarget({ type: "bento", index: idx })}
-                      className="w-full py-2 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/30 text-indigo-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Pick Card #{idx + 1} Image</span>
-                    </button>
-                  </div>
-                );
-              })}
             </div>
           </div>
         </div>
@@ -1402,25 +1202,13 @@ export default function ThemeStudio({
       )}
 
       <MediaLibraryPickerModal
-        isOpen={Boolean(mediaPickerTarget)}
-        onClose={() => setMediaPickerTarget(null)}
+        isOpen={showSlideMediaPicker}
+        onClose={() => setShowSlideMediaPicker(false)}
         multiple={false}
         isDarkMode
         onSelect={(urls) => {
-          const picked = urls[0];
-          if (!picked || !mediaPickerTarget) return;
-          if (mediaPickerTarget.type === "slide") {
-            updateCurrentSlide("prizeImg", picked);
-          } else if (mediaPickerTarget.type === "bento") {
-            const idx = mediaPickerTarget.index;
-            const cards = config.hero.bentoCards || [];
-            const next = [0, 1, 2].map(
-              (i) => cards[i] || { id: `bento-${i + 1}`, eyebrow: "", title: "", subtitle: "", cta: "", href: "", img: "" }
-            );
-            next[idx] = { ...next[idx], img: picked };
-            setConfig((prev) => ({ ...prev, hero: { ...prev.hero, bentoCards: next } }));
-          }
-          setMediaPickerTarget(null);
+          if (urls[0]) updateCurrentSlide("prizeImg", urls[0]);
+          setShowSlideMediaPicker(false);
         }}
       />
     </div>

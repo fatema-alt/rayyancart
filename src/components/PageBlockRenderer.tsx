@@ -110,14 +110,10 @@ export interface PageBlockRendererProps {
 
 function HeroBlockView({
   block,
-  categories = [],
-  products = [],
   advanceDhaka = 70,
   isPreview,
 }: {
   block: PageBlock;
-  categories?: StoreCategory[];
-  products?: any[];
   advanceDhaka?: number;
   isPreview?: boolean;
 }) {
@@ -197,293 +193,150 @@ function HeroBlockView({
     ? activeSlide?.shippingOffer
     : `Confirm with ${formatAdvance(advanceDhaka)} advance delivery fee • Balance on delivery`;
 
-  const statsCount = block.props?.statsCount || "25K+";
-  const statsLabel =
-    block.props?.statsLabel ||
-    (isBD ? "সন্তুষ্ট পরিবার ও ক্রেতা" : "Happy Customers and Growing");
-  const statsRatingText =
-    block.props?.statsRatingText ||
-    `4.9★ ${isBD ? "ভেরিফাইড রিভিউ" : "Verified Reviews"}`;
-  const statsLink = block.props?.statsLink || "#catalogue";
-
-  const customQuickLinks: Array<{ label: string; href: string }> = Array.isArray(block.props?.quickLinks)
-    ? block.props.quickLinks.filter((q: any) => q && q.label)
-    : [];
-
-  const quickLinks =
-    customQuickLinks.length > 0
-      ? customQuickLinks.slice(0, 4)
-      : categories.length > 0
-      ? categories.slice(0, 4).map((cat) => ({
-          label: isBD ? cat.nameBn || cat.name : cat.name,
-          href: `/category/${cat.slug}`,
-        }))
-      : [
-          { label: isBD ? "বেবি কেয়ার" : "Baby Care", href: "#catalogue" },
-          { label: isBD ? "ফিডিং" : "Feeding", href: "#catalogue" },
-          { label: isBD ? "খেলনা" : "Toys", href: "#catalogue" },
-          { label: isBD ? "অফার" : "Offers", href: "#catalogue" },
-        ];
-
-  const getProductThumb = (idx: number, fallbackUrl: string) => {
-    const p = products[idx];
-    if (p) {
-      try {
-        const imgs = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
-        if (Array.isArray(imgs) && imgs[0]) return upgradeUnsplashResolution(imgs[0]);
-      } catch {}
-    }
-    return fallbackUrl;
-  };
-
-  const defaultBentoCards = [
-    {
-      id: "bento-1",
-      eyebrow: isBD ? "সেরা মানের সংগ্রহ" : "Premium Quality",
-      title: isBD
-        ? categories[0]?.nameBn || categories[0]?.name || "বেবি এসেনশিয়ালস"
-        : categories[0]?.name || "Baby Essentials",
-      subtitle: "",
-      cta: isBD ? "এখনই দেখুন" : "Explore Now",
-      href: categories[0]?.slug ? `/category/${categories[0].slug}` : "#catalogue",
-      img:
-        upgradeUnsplashResolution(categories[0]?.image) ||
-        getProductThumb(0, heroImageSrc),
-      bgClass: "bg-[#EAE2D8] dark:bg-[#1D0936] text-slate-900 dark:text-white",
-    },
-    {
-      id: "bento-2",
-      eyebrow: isBD ? "নতুন কালেকশন" : "New Arrivals",
-      title: isBD
-        ? categories[1]?.nameBn || categories[1]?.name || "টিমলেস এসেনশিয়ালস"
-        : categories[1]?.name || "Curated Favorites",
-      subtitle: "",
-      cta: isBD ? "শপ করুন" : "Shop Now",
-      href: categories[1]?.slug ? `/category/${categories[1].slug}` : "#catalogue",
-      img:
-        upgradeUnsplashResolution(categories[1]?.image) ||
-        getProductThumb(1, heroImageSrc),
-      bgClass: "bg-[#DCE1D8] dark:bg-[#161F2D] text-slate-900 dark:text-white",
-    },
-    {
-      id: "bento-3",
-      eyebrow: isBD ? "সেরা ডিল" : "Top Deals",
-      title: isBD ? "৩৫% পর্যন্ত ছাড়" : "Up to 35% Off",
-      subtitle: isBD
-        ? `৳${advanceDhaka} অগ্রিম ক্যাশ অন ডেলিভারি`
-        : `On bestsellers • ${formatAdvance(advanceDhaka)} advance COD`,
-      cta: isBD ? "অফার দেখুন" : "Grab Deals",
-      href: "#catalogue",
-      img: getProductThumb(2, heroImageSrc),
-      bgClass: "bg-[#E5E7EE] dark:bg-[#1B1830] text-slate-900 dark:text-white",
-    },
-  ];
-
-  const customBentoCards = Array.isArray(block.props?.bentoCards) ? block.props.bentoCards : [];
-  const bentoCards = defaultBentoCards.map((def, idx) => {
-    const custom = customBentoCards[idx];
-    if (!custom) return def;
-    return {
-      ...def,
-      eyebrow: custom.eyebrow || def.eyebrow,
-      title: custom.title || def.title,
-      subtitle: custom.subtitle !== undefined ? custom.subtitle : def.subtitle,
-      cta: custom.cta || def.cta,
-      href: custom.href || def.href,
-      img: custom.img ? upgradeUnsplashResolution(custom.img) : def.img,
-    };
-  });
-
   return (
     <section
-      className={`w-full ${
-        isCompact ? "pt-3 pb-4" : "pt-4 sm:pt-6 pb-6"
-      } bg-[#FAF7FD] dark:bg-[#120220]`}
+      className={`relative w-full ${
+        isCompact
+          ? "min-h-[460px] sm:min-h-[540px]"
+          : isPreview
+          ? "min-h-[540px]"
+          : "min-h-[84svh] lg:min-h-[calc(100svh-98px)]"
+      } flex flex-col justify-between overflow-hidden bg-[#120220] text-white`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-        {/* Main Editorial Hero Card */}
+      <div className="absolute inset-0">
+        <StoreImage
+          key={heroImageSrc}
+          src={heroImageSrc}
+          alt={activeSlide?.prizeLabel || activeSlide?.mainTitle || "RayyanCart Hero"}
+          fill
+          priority={!isPreview}
+          sizes="100vw"
+          className="object-cover object-center transition-opacity duration-700"
+        />
         <div
-          className={`relative rounded-3xl overflow-hidden border border-black/5 dark:border-purple-500/20 bg-[#F3ECE6] dark:bg-[#1B0730] text-slate-900 dark:text-white ${
-            isCompact ? "p-6 sm:p-8" : "p-6 sm:p-10 lg:p-12"
-          }`}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
-            {/* Left Copy & CTA */}
-            <div className="lg:col-span-5 space-y-5 z-10">
-              {eyebrowText && (
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#E7D8C9] text-[#5C4433] dark:bg-amber-400/15 dark:text-amber-300 dark:border dark:border-amber-400/25">
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(90deg, rgba(18,2,32,${overlayOpacity / 100}) 0%, rgba(36,0,70,${
+              Math.max(0.25, overlayOpacity / 115)
+            }) 55%, rgba(18,2,32,0.28) 100%)`,
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#120220]/90 via-transparent to-[#120220]/40" />
+      </div>
+
+      <div className="relative z-10 flex-1 flex items-center">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+          <div className="max-w-2xl space-y-5">
+            {eyebrowText && (
+              <div className="flex items-center gap-3">
+                <span className="w-6 h-px bg-amber-400" />
+                <span className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
                   {eyebrowText}
                 </span>
-              )}
+              </div>
+            )}
 
-              <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.25rem] font-semibold tracking-[-0.025em] leading-[1.06]">
-                {headlinePrefix}{" "}
-                {headlineEmphasis && (
-                  <span className="text-[#4A2574] dark:text-amber-300">{headlineEmphasis}</span>
-                )}{" "}
-                {headlineSuffix}
-              </h1>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] font-normal tracking-[-0.02em] leading-[1.06] text-white">
+              {headlinePrefix}{" "}
+              {headlineEmphasis && <span className="text-amber-300">{headlineEmphasis}</span>}{" "}
+              {headlineSuffix}
+            </h1>
 
-              {subtitleText && (
-                <p className="text-sm sm:text-base text-slate-600 dark:text-purple-100/80 max-w-md leading-relaxed">
-                  {subtitleText}
-                </p>
-              )}
+            {subtitleText && (
+              <p className="text-base sm:text-lg text-purple-100/90 max-w-xl leading-relaxed font-normal">
+                {subtitleText}
+              </p>
+            )}
 
-              <div className="pt-1 flex flex-wrap items-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center gap-3.5">
+              <Link
+                href={activeSlide?.ctaLink || "#catalogue"}
+                onClick={(e) => isPreview && e.preventDefault()}
+                className="h-12 px-7 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+              >
+                <span>{primaryCtaText}</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+              </Link>
+
+              {secondaryCtaText && (
                 <Link
-                  href={activeSlide?.ctaLink || "#catalogue"}
+                  href={secondaryCtaLink}
                   onClick={(e) => isPreview && e.preventDefault()}
-                  className="h-11 px-6 rounded-full bg-slate-900 hover:bg-slate-800 text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors shadow-sm"
+                  className="h-12 px-6 rounded-xl border border-purple-300/30 bg-[#240046]/50 hover:bg-[#240046]/80 text-white font-medium text-sm inline-flex items-center gap-2 backdrop-blur-xs transition-colors"
                 >
-                  <span>{primaryCtaText}</span>
-                  <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
+                  <span>{secondaryCtaText}</span>
                 </Link>
-
-                {slides.length > 1 && (
-                  <div className="flex items-center gap-1.5 ml-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
-                      }}
-                      aria-label="Previous slide"
-                      className="w-9 h-9 rounded-full border border-slate-300 dark:border-purple-400/30 bg-white/70 dark:bg-[#260B42] hover:bg-white dark:hover:bg-[#311054] flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCurrentSlide((prev) => (prev + 1) % slides.length);
-                      }}
-                      aria-label="Next slide"
-                      className="w-9 h-9 rounded-full border border-slate-300 dark:border-purple-400/30 bg-white/70 dark:bg-[#260B42] hover:bg-white dark:hover:bg-[#311054] flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-purple-200/75 pt-1">
-                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" strokeWidth={1.75} />
-                <span>{shippingNote}</span>
-              </div>
-            </div>
-
-            {/* Center Focal Product/Lifestyle Image */}
-            <div className="lg:col-span-4 flex items-center justify-center">
-              <div className="relative w-full max-w-[340px] aspect-square rounded-2xl overflow-hidden shadow-lg border border-black/5 dark:border-purple-500/20 bg-white/50 dark:bg-[#260B42]/50">
-                <StoreImage
-                  key={heroImageSrc}
-                  src={heroImageSrc}
-                  alt={activeSlide?.prizeLabel || activeSlide?.mainTitle || "RayyanCart Hero"}
-                  fill
-                  priority={!isPreview}
-                  sizes="(max-width: 1024px) 90vw, 340px"
-                  className="object-cover object-center transition-opacity duration-500"
-                />
-              </div>
-            </div>
-
-            {/* Right Social Proof Card & 2x2 Category Quick Links */}
-            <div className="lg:col-span-3 flex flex-col gap-3">
-              <div className="rounded-2xl bg-white dark:bg-[#260B42] p-4 sm:p-5 border border-black/5 dark:border-purple-500/20 shadow-xs space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                      {statsCount}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-purple-200/80 mt-0.5 leading-snug">
-                      {statsLabel}
-                    </p>
-                  </div>
-                  <Link
-                    href={statsLink}
-                    onClick={(e) => isPreview && e.preventDefault()}
-                    aria-label="Explore products"
-                    className="w-7 h-7 rounded-full border border-slate-200 dark:border-purple-400/30 flex items-center justify-center text-slate-600 dark:text-purple-200 hover:bg-slate-100 dark:hover:bg-[#311054] transition-colors shrink-0"
-                  >
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-
-                <div className="flex items-center gap-2 pt-0.5">
-                  <div className="flex -space-x-2">
-                    {["RA", "NS", "TF"].map((initials, idx) => (
-                      <span
-                        key={initials}
-                        className={`w-7 h-7 rounded-full border-2 border-white dark:border-[#260B42] flex items-center justify-center text-[10px] font-bold text-white ${
-                          idx === 0 ? "bg-amber-500" : idx === 1 ? "bg-indigo-600" : "bg-emerald-600"
-                        }`}
-                      >
-                        {initials}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-purple-200/75">
-                    {statsRatingText}
-                  </span>
-                </div>
-              </div>
-
-              {/* 2x2 Quick Category Pills */}
-              <div className="grid grid-cols-2 gap-2">
-                {quickLinks.map((item, idx) => (
-                  <Link
-                    key={`${item.label}-${idx}`}
-                    href={item.href || "#catalogue"}
-                    onClick={(e) => isPreview && e.preventDefault()}
-                    className="rounded-full bg-white/85 dark:bg-[#260B42] hover:bg-white dark:hover:bg-[#311054] border border-black/5 dark:border-purple-500/20 px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-1.5 transition-colors"
-                  >
-                    <span className="truncate">{item.label}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-65" />
-                  </Link>
-                ))}
-              </div>
+              )}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* 3-Card Bento Highlight Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {bentoCards.map((card) => (
-            <Link
-              key={card.id}
-              href={card.href}
-              onClick={(e) => isPreview && e.preventDefault()}
-              className={`group rounded-2xl p-5 border border-black/5 dark:border-purple-500/20 flex items-center justify-between gap-4 overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 ${card.bgClass}`}
-            >
-              <div className="space-y-2.5 min-w-0 flex-1">
-                <span className="text-[11px] font-medium opacity-75 block">{card.eyebrow}</span>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-semibold leading-tight tracking-tight truncate">
-                    {card.title}
-                  </h3>
-                  {card.subtitle && (
-                    <p className="text-[11px] opacity-75 mt-1 leading-snug">{card.subtitle}</p>
-                  )}
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-current/20 bg-white/60 dark:bg-white/10 text-[11px] font-semibold group-hover:bg-white dark:group-hover:bg-white/20 transition-colors">
-                  <span>{card.cta}</span>
-                  <ArrowUpRight className="w-3 h-3" />
+      <div className="relative z-10 border-t border-purple-500/25 bg-[#120220]/55 backdrop-blur-xs">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-purple-100/90">
+            <Truck className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
+            <span>{shippingNote}</span>
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-5">
+            {slides.length > 1 && (
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-medium tabular-nums text-purple-200">
+                  {String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
                 </span>
+                <div className="flex items-center gap-1.5">
+                  {slides.map((s: any, idx: number) => (
+                    <button
+                      key={s.id || idx}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCurrentSlide(idx);
+                      }}
+                      aria-label={`Slide ${idx + 1}`}
+                      className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
+                        idx === currentSlide ? "w-6 bg-amber-400" : "w-2 bg-purple-300/35 hover:bg-purple-200/60"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+                    }}
+                    aria-label="Previous slide"
+                    className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentSlide((prev) => (prev + 1) % slides.length);
+                    }}
+                    aria-label="Next slide"
+                    className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
               </div>
+            )}
 
-              <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden shrink-0 bg-white/40 dark:bg-black/20">
-                <StoreImage
-                  src={card.img}
-                  alt={card.title}
-                  fill
-                  sizes="112px"
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-            </Link>
-          ))}
+            <a
+              href="#categories"
+              onClick={(e) => isPreview && e.preventDefault()}
+              className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors"
+            >
+              <span>{isBD ? "নিচে দেখুন" : "Explore"}</span>
+              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -1577,15 +1430,7 @@ export default function PageBlockRenderer({
 
   switch (block.type) {
     case "hero":
-      return (
-        <HeroBlockView
-          block={block}
-          categories={categories}
-          products={products}
-          advanceDhaka={advanceDhaka}
-          isPreview={isPreview}
-        />
-      );
+      return <HeroBlockView block={block} advanceDhaka={advanceDhaka} isPreview={isPreview} />;
 
     case "categories":
       return (

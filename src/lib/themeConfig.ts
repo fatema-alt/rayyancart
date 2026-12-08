@@ -58,20 +58,6 @@ export interface StorefrontThemeConfig {
     autoplay: boolean;
     autoplayIntervalSec: number;
     slides: CampaignSlideConfig[];
-    statsCount?: string;
-    statsLabel?: string;
-    statsRatingText?: string;
-    statsLink?: string;
-    quickLinks?: Array<{ label: string; href: string }>;
-    bentoCards?: Array<{
-      id: string;
-      eyebrow: string;
-      title: string;
-      subtitle?: string;
-      cta: string;
-      href: string;
-      img: string;
-    }>;
   };
   trustBar: {
     enabled: boolean;
