@@ -636,6 +636,12 @@ export function buildDefaultHomeDocument(themeConfig: StorefrontThemeConfig): Pa
           autoplayIntervalSec: themeConfig.hero?.autoplayIntervalSec || 6,
           overlayOpacity: 78,
           slides: (themeConfig.hero?.slides || []).map(slideToBuilderSlide),
+          statsCount: themeConfig.hero?.statsCount || "25K+",
+          statsLabel: themeConfig.hero?.statsLabel || "",
+          statsRatingText: themeConfig.hero?.statsRatingText || "",
+          statsLink: themeConfig.hero?.statsLink || "#catalogue",
+          quickLinks: themeConfig.hero?.quickLinks || [],
+          bentoCards: themeConfig.hero?.bentoCards || [],
         },
       });
     } else if (sec.id === "categories") {

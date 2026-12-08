@@ -2553,7 +2553,7 @@ function BlockInspectorForm({
                   <InspectorInput label="Headline Suffix" value={slide.titleNumber || ""} onChange={(v) => updateSlide("titleNumber", v)} />
                   <InspectorTextarea label="Subtitle" value={slide.taglineDesc || ""} onChange={(v) => updateSlide("taglineDesc", v)} />
                   <InspectorMediaField
-                    label="Background Image"
+                    label="Hero Focal Image"
                     value={slide.prizeImg || ""}
                     onChange={(v) => updateSlide("prizeImg", v)}
                     onPickMedia={onPickMedia}
@@ -2563,6 +2563,125 @@ function BlockInspectorForm({
                     <InspectorInput label="Primary Link" value={slide.ctaLink || ""} onChange={(v) => updateSlide("ctaLink", v)} />
                   </div>
                   <InspectorInput label="Bottom Offer Note" value={slide.shippingOffer || ""} onChange={(v) => updateSlide("shippingOffer", v)} />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Social Proof Card */}
+          <div className="pt-2 border-t border-purple-500/20 space-y-2.5">
+            <span className="font-semibold text-amber-300 block">Social Proof Card (Top Right)</span>
+            <div className="grid grid-cols-2 gap-2">
+              <InspectorInput
+                label="Stat Number"
+                value={block.props.statsCount || "25K+"}
+                onChange={(v) => setProp("statsCount", v)}
+              />
+              <InspectorInput
+                label="Card Link"
+                value={block.props.statsLink || "#catalogue"}
+                onChange={(v) => setProp("statsLink", v)}
+              />
+            </div>
+            <InspectorInput
+              label="Stat Label"
+              value={block.props.statsLabel || ""}
+              onChange={(v) => setProp("statsLabel", v)}
+            />
+            <InspectorInput
+              label="Rating / Review Text"
+              value={block.props.statsRatingText || ""}
+              onChange={(v) => setProp("statsRatingText", v)}
+            />
+          </div>
+
+          {/* Quick Category Pills (2x2) */}
+          <div className="pt-2 border-t border-purple-500/20 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-amber-300">Quick Pills (Right Grid, up to 4)</span>
+              {(Array.isArray(block.props.quickLinks) ? block.props.quickLinks : []).length < 4 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const current = Array.isArray(block.props.quickLinks) ? block.props.quickLinks : [];
+                    setProp("quickLinks", [...current, { label: "Category", href: "#catalogue" }]);
+                  }}
+                  className="px-2 py-1 rounded bg-purple-800 hover:bg-purple-700 text-white text-[10px] cursor-pointer"
+                >
+                  + Add Pill
+                </button>
+              )}
+            </div>
+            <p className="text-[10px] text-purple-300/70">Leave empty to auto-fill from your top 4 live categories.</p>
+            {(Array.isArray(block.props.quickLinks) ? block.props.quickLinks : []).map((ql: any, idx: number) => (
+              <div key={idx} className="grid grid-cols-5 gap-1.5 items-end">
+                <div className="col-span-2">
+                  <InspectorInput
+                    label="Label"
+                    value={ql.label || ""}
+                    onChange={(v) => {
+                      const next = [...(block.props.quickLinks || [])];
+                      next[idx] = { ...next[idx], label: v };
+                      setProp("quickLinks", next);
+                    }}
+                  />
+                </div>
+                <div className="col-span-2">
+                  <InspectorInput
+                    label="Link"
+                    value={ql.href || ""}
+                    onChange={(v) => {
+                      const next = [...(block.props.quickLinks || [])];
+                      next[idx] = { ...next[idx], href: v };
+                      setProp("quickLinks", next);
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProp(
+                      "quickLinks",
+                      (block.props.quickLinks || []).filter((_: any, i: number) => i !== idx)
+                    )
+                  }
+                  className="h-9 flex items-center justify-center rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* 3 Bento Highlight Cards */}
+          <div className="pt-2 border-t border-purple-500/20 space-y-2.5">
+            <span className="font-semibold text-amber-300 block">Bottom 3 Highlight Cards</span>
+            {[0, 1, 2].map((idx) => {
+              const cards = Array.isArray(block.props.bentoCards) ? block.props.bentoCards : [];
+              const card = cards[idx] || {};
+              const updateCard = (k: string, v: string) => {
+                const next = [0, 1, 2].map((i) => cards[i] || { id: `bento-${i + 1}` });
+                next[idx] = { ...next[idx], [k]: v };
+                setProp("bentoCards", next);
+              };
+              return (
+                <div key={idx} className="p-3 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+                  <span className="text-[11px] font-bold text-purple-200">Card #{idx + 1}</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <InspectorInput label="Eyebrow" value={card.eyebrow || ""} onChange={(v) => updateCard("eyebrow", v)} />
+                    <InspectorInput label="Title" value={card.title || ""} onChange={(v) => updateCard("title", v)} />
+                  </div>
+                  <InspectorInput label="Subtitle (optional)" value={card.subtitle || ""} onChange={(v) => updateCard("subtitle", v)} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <InspectorInput label="Button Text" value={card.cta || ""} onChange={(v) => updateCard("cta", v)} />
+                    <InspectorInput label="Link URL" value={card.href || ""} onChange={(v) => updateCard("href", v)} />
+                  </div>
+                  <InspectorMediaField
+                    label="Card Image"
+                    value={card.img || ""}
+                    onChange={(v) => updateCard("img", v)}
+                    onPickMedia={onPickMedia}
+                  />
                 </div>
               );
             })}
