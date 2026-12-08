@@ -141,19 +141,34 @@ function HeroBlockView({
         ];
 
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [timerProgress, setTimerProgress] = useState(0);
+  const autoplayEnabled = block.props?.autoplay !== false && slides.length > 1 && !isPreview;
+  const intervalSec = Math.min(20, Math.max(2, Number(block.props?.autoplayIntervalSec) || 6));
 
   useEffect(() => {
     if (currentSlide >= slides.length) setCurrentSlide(0);
   }, [slides.length, currentSlide]);
 
   useEffect(() => {
-    if (block.props?.autoplay === false || slides.length <= 1 || isPreview) return;
-    const sec = Number(block.props?.autoplayIntervalSec) || 6;
+    setTimerProgress(0);
+  }, [currentSlide, intervalSec, autoplayEnabled]);
+
+  useEffect(() => {
+    if (!autoplayEnabled || isPaused) return;
+    const stepMs = 50;
+    const increment = (stepMs / (intervalSec * 1000)) * 100;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, sec * 1000);
+      setTimerProgress((prev) => {
+        if (prev + increment >= 100) {
+          setCurrentSlide((s) => (s + 1) % slides.length);
+          return 0;
+        }
+        return prev + increment;
+      });
+    }, stepMs);
     return () => clearInterval(timer);
-  }, [block.props?.autoplay, block.props?.autoplayIntervalSec, slides.length, isPreview]);
+  }, [autoplayEnabled, isPaused, intervalSec, slides.length]);
 
   const activeSlide = slides[currentSlide] || slides[0];
   const heroImageSrc = upgradeUnsplashResolution(activeSlide?.prizeImg);
@@ -195,6 +210,8 @@ function HeroBlockView({
 
   return (
     <section
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
       className={`relative w-full ${
         isCompact
           ? "min-h-[460px] sm:min-h-[540px]"
@@ -273,19 +290,27 @@ function HeroBlockView({
       </div>
 
       <div className="relative z-10 border-t border-purple-500/25 bg-[#120220]/55 backdrop-blur-xs">
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {autoplayEnabled && (
+          <div className="w-full h-[2px] bg-purple-500/20 overflow-hidden">
+            <div
+              className="h-full bg-amber-400 transition-[width] duration-75 ease-linear"
+              style={{ width: `${timerProgress}%` }}
+            />
+          </div>
+        )}
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm text-purple-100/90">
             <Truck className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
             <span>{shippingNote}</span>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-5">
+          <div className="flex items-center justify-between sm:justify-end gap-4">
             {slides.length > 1 && (
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-medium tabular-nums text-purple-200">
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-medium tabular-nums text-purple-200/90">
                   {String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   {slides.map((s: any, idx: number) => (
                     <button
                       key={s.id || idx}
@@ -296,7 +321,7 @@ function HeroBlockView({
                       }}
                       aria-label={`Slide ${idx + 1}`}
                       className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
-                        idx === currentSlide ? "w-6 bg-amber-400" : "w-2 bg-purple-300/35 hover:bg-purple-200/60"
+                        idx === currentSlide ? "w-5 bg-amber-400" : "w-1.5 bg-purple-300/35 hover:bg-purple-200/60"
                       }`}
                     />
                   ))}
@@ -309,9 +334,9 @@ function HeroBlockView({
                       setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
                     }}
                     aria-label="Previous slide"
-                    className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-md border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer focus:outline-none"
                   >
-                    <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                    <ChevronLeft className="w-3 h-3" strokeWidth={1.75} />
                   </button>
                   <button
                     type="button"
@@ -320,9 +345,9 @@ function HeroBlockView({
                       setCurrentSlide((prev) => (prev + 1) % slides.length);
                     }}
                     aria-label="Next slide"
-                    className="w-8 h-8 rounded-lg border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-md border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer focus:outline-none"
                   >
-                    <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                    <ChevronRight className="w-3 h-3" strokeWidth={1.75} />
                   </button>
                 </div>
               </div>

@@ -2493,6 +2493,23 @@ function BlockInspectorForm({
             checked={block.props.autoplay !== false}
             onChange={(v) => setProp("autoplay", v)}
           />
+          {block.props.autoplay !== false && (
+            <label className="block space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-medium text-purple-200">
+                <span>Autoplay Timer (seconds)</span>
+                <span className="font-mono text-amber-300">{block.props.autoplayIntervalSec || 6}s</span>
+              </div>
+              <input
+                type="range"
+                min={2}
+                max={15}
+                step={1}
+                value={block.props.autoplayIntervalSec || 6}
+                onChange={(e) => setProp("autoplayIntervalSec", Number(e.target.value))}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+            </label>
+          )}
 
           <div className="pt-2 space-y-3">
             <div className="flex items-center justify-between">

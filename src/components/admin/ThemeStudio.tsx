@@ -327,7 +327,41 @@ export default function ThemeStudio({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.hero.autoplay !== false}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, autoplay: e.target.checked },
+                    }))
+                  }
+                  className="rounded accent-amber-400"
+                />
+                <span>Auto</span>
+              </label>
+              {config.hero.autoplay !== false && (
+                <div className="flex items-center gap-2 text-xs text-slate-300">
+                  <input
+                    type="range"
+                    min={2}
+                    max={15}
+                    step={1}
+                    value={config.hero.autoplayIntervalSec || 6}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, autoplayIntervalSec: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-20 accent-amber-400 cursor-pointer"
+                    title="Autoplay Timer (seconds)"
+                  />
+                  <span className="font-mono text-amber-300 w-6">{config.hero.autoplayIntervalSec || 6}s</span>
+                </div>
+              )}
               <button
                 onClick={addSlide}
                 className="px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600 hover:text-white text-xs font-bold transition flex items-center gap-1.5 border border-indigo-500/30"
