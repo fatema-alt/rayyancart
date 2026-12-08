@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Check,
@@ -18,16 +17,6 @@ import {
   Trash2,
   RefreshCw,
 } from "lucide-react";
-import { parseThemeConfig, StorefrontThemeConfig } from "@/lib/themeConfig";
-
-const ThemeStudio = dynamic(() => import("@/components/admin/ThemeStudio"), {
-  ssr: false,
-  loading: () => (
-    <div className="p-8 rounded-xl border border-slate-800 bg-[#131929] text-xs text-slate-400 text-center">
-      Loading Theme Customizer...
-    </div>
-  ),
-});
 
 export type AdminSettingsTabId =
   | "general"
@@ -35,7 +24,6 @@ export type AdminSettingsTabId =
   | "payment"
   | "tracking"
   | "courier"
-  | "customizer"
   | "seo"
   | "coupons"
   | "cms";
@@ -46,11 +34,9 @@ export default function AdminSettingsTab({
   setSettings,
   settingsTab,
   setSettingsTab,
-  themeStudioTab,
   savingSettings,
   saveSuccessMsg,
   onSaveSettings,
-  onSaveThemeConfig,
   initialCoupons,
   initialShippingZones,
   initialCmsPages,
@@ -62,11 +48,9 @@ export default function AdminSettingsTab({
   setSettings: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   settingsTab: AdminSettingsTabId;
   setSettingsTab: (tab: AdminSettingsTabId) => void;
-  themeStudioTab: string;
   savingSettings: boolean;
   saveSuccessMsg: string;
   onSaveSettings: () => void;
-  onSaveThemeConfig: (newConfig: StorefrontThemeConfig) => Promise<void>;
   initialCoupons: any[];
   initialShippingZones: any[];
   initialCmsPages: any[];
@@ -498,7 +482,6 @@ export default function AdminSettingsTab({
       >
         {[
           { id: "general", label: "General Profile" },
-          { id: "customizer", label: "Storefront & Theme Customizer" },
           { id: "delivery", label: "Delivery & Shipping Zones" },
           { id: "coupons", label: "Coupons & Discounts" },
           { id: "cms", label: "CMS Pages & Navigation" },
@@ -597,16 +580,6 @@ export default function AdminSettingsTab({
             </div>
           </div>
         </div>
-      )}
-
-      {settingsTab === "customizer" && (
-        <ThemeStudio
-          initialConfig={parseThemeConfig(settings["storefront_theme_config"])}
-          initialTab={themeStudioTab}
-          onSave={onSaveThemeConfig}
-          saving={savingSettings}
-          saveSuccessMsg={saveSuccessMsg}
-        />
       )}
 
       {settingsTab === "delivery" && (

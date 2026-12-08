@@ -8,7 +8,6 @@ import {
 } from "@/lib/themeConfig";
 import {
   Palette,
-  Sliders,
   Image as ImageIcon,
   Type,
   Save,
@@ -50,12 +49,11 @@ export default function ThemeStudio({
     | "trust"
     | "promo"
     | "catalog"
-    | "product"
     | "footer"
-  >(initialTab && initialTab !== "layout" ? (initialTab as any) : "hero");
+  >(initialTab && initialTab !== "layout" && initialTab !== "product" ? (initialTab as any) : "hero");
 
   useEffect(() => {
-    if (initialTab && initialTab !== "layout") {
+    if (initialTab && initialTab !== "layout" && initialTab !== "product") {
       setActiveTab(initialTab as any);
     }
   }, [initialTab]);
@@ -226,7 +224,7 @@ export default function ThemeStudio({
 
         <div className="flex items-center gap-3">
           <a
-            href="https://rayyancart.com"
+            href="/"
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 border border-slate-700"
@@ -279,8 +277,7 @@ export default function ThemeStudio({
           { id: "trust", label: "Trust Badges", icon: ShieldCheck },
           { id: "promo", label: "Promotional Deals", icon: Gift },
           { id: "catalog", label: "Product Catalog", icon: ShoppingBag },
-          { id: "product", label: "Product Details Page", icon: Sliders },
-          { id: "footer", label: "Footer & Contact", icon: MessageCircle },
+          { id: "footer", label: "Footer Copy", icon: MessageCircle },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -643,7 +640,7 @@ export default function ThemeStudio({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs pt-4 border-t border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs pt-4 border-t border-slate-800">
             <div>
               <label className="block text-slate-400 mb-1 font-bold">Primary Brand Color</label>
               <div className="flex items-center gap-2">
@@ -698,56 +695,6 @@ export default function ThemeStudio({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono uppercase"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">হোয়াটসঅ্যাপ কনসিয়ার্জ নম্বর</label>
-              <input
-                type="text"
-                value={config.global.whatsappNumber}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    global: { ...prev.global, whatsappNumber: e.target.value },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold"
-                placeholder="8801570243305"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">ওয়েবসাইট লোগো টেক্সট</label>
-              <input
-                type="text"
-                value={config.global.siteLogoText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    global: { ...prev.global, siteLogoText: e.target.value },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">বাটন বর্ডার রাউন্ডনেস</label>
-              <select
-                value={config.global.buttonRadius}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    global: { ...prev.global, buttonRadius: e.target.value as any },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
-              >
-                <option value="rounded-xl">স্মুথ রাউন্ডেড (12px Modern)</option>
-                <option value="rounded-full">পিল শেপ (Pill Rounded)</option>
-                <option value="rounded-md">ক্লাসিক রাউন্ডেড (6px Classic)</option>
-                <option value="rounded-none">শার্প কর্নার (Streetwear Sharp)</option>
-              </select>
             </div>
           </div>
         </div>
@@ -1154,28 +1101,7 @@ export default function ThemeStudio({
               />
             </div>
 
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">
-                ইনস্ট্যান্ট অর্ডার বাটন টেক্সট (Card Buy Button)
-              </label>
-              <input
-                type="text"
-                value={config.productCatalog.quickBuyBtnText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    productCatalog: {
-                      ...prev.productCatalog,
-                      quickBuyBtnText: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold text-amber-400"
-                placeholder="e.g. অর্ডার করুন or Buy Now"
-              />
-            </div>
-
-            <div className="flex items-center gap-6 pt-4">
+            <div className="flex items-center gap-6 pt-4 md:col-span-2">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1216,149 +1142,12 @@ export default function ThemeStudio({
         </div>
       )}
 
-      {/* TAB 7: SINGLE PRODUCT DETAILS PAGE */}
-      {activeTab === "product" && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
-          <div className="border-b border-slate-800 pb-4">
-            <h3 className="text-sm font-black text-white">প্রোডাক্ট বিস্তারিত পেজ (`/product/[slug]`)</h3>
-            <p className="text-xs text-slate-400">
-              অর্ডার বাটন কপি, ডেলিভারি নোটিশ ও আস্থার মেসেজ কাস্টমাইজ করুন
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-            <div className="md:col-span-2">
-              <label className="block text-slate-400 mb-1 font-bold">
-                মেইন অর্ডার বাটন টেক্সট (Primary CTA)
-              </label>
-              <input
-                type="text"
-                value={config.productDetails.ctaButtonText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    productDetails: {
-                      ...prev.productDetails,
-                      ctaButtonText: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold text-amber-400"
-                placeholder="সরাসরি ক্যাশ অন ডেলিভারিতে অর্ডার করুন"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-slate-400 mb-1 font-bold">
-                অ্যান্টি-ফ্রড ও অ্যাডভান্স চার্জ মেসেজ
-              </label>
-              <input
-                type="text"
-                value={config.productDetails.advanceNoticeText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    productDetails: {
-                      ...prev.productDetails,
-                      advanceNoticeText: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">
-                ডেলিভারি গ্যারান্টি টেক্সট
-              </label>
-              <input
-                type="text"
-                value={config.productDetails.deliveryGuaranteeText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    productDetails: {
-                      ...prev.productDetails,
-                      deliveryGuaranteeText: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">
-                ৭-দিনের রিটার্ন গ্যারান্টি টেক্সট
-              </label>
-              <input
-                type="text"
-                value={config.productDetails.returnGuaranteeText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    productDetails: {
-                      ...prev.productDetails,
-                      returnGuaranteeText: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
-              />
-            </div>
-
-            <div className="flex items-center gap-6 pt-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config.productDetails.showStickyBuyBar}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      productDetails: {
-                        ...prev.productDetails,
-                        showStickyBuyBar: e.target.checked,
-                      },
-                    }))
-                  }
-                  className="w-4 h-4 rounded accent-amber-400"
-                />
-                <span className="text-xs font-bold text-slate-300">
-                  মোবাইলে ফিক্সড স্টিকি অর্ডার বাটন
-                </span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config.productDetails.showWhatsAppConcierge}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      productDetails: {
-                        ...prev.productDetails,
-                        showWhatsAppConcierge: e.target.checked,
-                      },
-                    }))
-                  }
-                  className="w-4 h-4 rounded accent-amber-400"
-                />
-                <span className="text-xs font-bold text-slate-300">
-                  হোয়াটসঅ্যাপ হেল্প বাটন
-                </span>
-              </label>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 8: FOOTER */}
+      {/* TAB 7: FOOTER */}
       {activeTab === "footer" && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
           <div className="border-b border-slate-800 pb-4">
-            <h3 className="text-sm font-black text-white">ফুটার ও হেল্পলাইন টেক্সট</h3>
-            <p className="text-xs text-slate-400">ওয়েবসাইটের নিচে প্রদর্শিত তথ্য</p>
+            <h3 className="text-sm font-black text-white">ফুটার পরিচিতি ও কপিরাইট টেক্সট</h3>
+            <p className="text-xs text-slate-400">ওয়েবসাইটের নিচে প্রদর্শিত তথ্য (ফোন/ইমেইল General Settings থেকে নিয়ন্ত্রিত)</p>
           </div>
 
           <div className="space-y-4 text-xs">
@@ -1371,21 +1160,6 @@ export default function ThemeStudio({
                   setConfig((prev) => ({
                     ...prev,
                     footer: { ...prev.footer, aboutText: e.target.value },
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 mb-1 font-bold">সাপোর্ট হটলাইন টেক্সট</label>
-              <input
-                type="text"
-                value={config.footer.hotlineText}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    footer: { ...prev.footer, hotlineText: e.target.value },
                   }))
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"

@@ -177,7 +177,6 @@ export default function AdminDashboardClient({
   const [themeStudioTab, setThemeStudioTab] = useState("hero");
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
-  const [prodModalTab, setProdModalTab] = useState<"general" | "pricing" | "content" | "media" | "seo">("general");
   const [editProdName, setEditProdName] = useState("");
   const [editProdNameBn, setEditProdNameBn] = useState("");
   const [editProdSlug, setEditProdSlug] = useState("");
@@ -1008,7 +1007,6 @@ export default function AdminDashboardClient({
     setEditProdMetaTitle("");
     setEditProdMetaDesc("");
     setEditProdIsFeatured(true);
-    setProdModalTab("general");
     setShowProductModal(true);
   };
 
@@ -1061,7 +1059,6 @@ export default function AdminDashboardClient({
     if (imgs.length === 0) imgs = ["/placeholder-product.svg"];
     setEditProdImages(imgs);
     setEditNewImageUrl("");
-    setProdModalTab("general");
     setShowProductModal(true);
   };
 
@@ -1376,7 +1373,6 @@ export default function AdminDashboardClient({
       const updatedSettings = {
         ...settings,
         storefront_theme_config: serialized,
-        contact_whatsapp: newConfig.global.whatsappNumber,
         announcement_bar: newConfig.announcement.text,
         theme_accent_color: newConfig.global.primaryColor,
       };
@@ -1880,18 +1876,6 @@ export default function AdminDashboardClient({
                         <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950">
                           Settings
                         </span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setThemeStudioTab("announcement");
-                          setActiveMenu("theme-studio");
-                          setSidebarOpen(false);
-                        }}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition text-slate-400 hover:text-white hover:bg-slate-800/50"
-                      >
-                        <Bell className="w-4 h-4 text-amber-400" />
-                        <span>Announcement Bar</span>
                       </button>
                     </>
                   )}
@@ -2827,8 +2811,7 @@ export default function AdminDashboardClient({
                   <>
                     <button
                       onClick={() => {
-                        setActiveMenu("settings");
-                        setSettingsTab("customizer");
+                        setActiveMenu("theme-studio");
                       }}
                       className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
                         isDarkMode ? "bg-[#131929] border-[#1E2638] hover:border-purple-500/40" : "bg-white border-slate-200 hover:border-purple-300 shadow-xs"
@@ -2838,8 +2821,8 @@ export default function AdminDashboardClient({
                         <Palette className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="font-bold text-xs">Customizer</div>
-                        <div className="text-[10px] text-slate-400">Theme & video control</div>
+                        <div className="font-bold text-xs">Theme Studio</div>
+                        <div className="text-[10px] text-slate-400">Colors, banners &amp; footer</div>
                       </div>
                     </button>
 
@@ -3510,11 +3493,9 @@ export default function AdminDashboardClient({
               setSettings={setSettings}
               settingsTab={settingsTab}
               setSettingsTab={setSettingsTab}
-              themeStudioTab={themeStudioTab}
               savingSettings={savingSettings}
               saveSuccessMsg={saveSuccessMsg}
               onSaveSettings={handleSaveSettings}
-              onSaveThemeConfig={handleSaveThemeConfig}
               initialCoupons={initialCoupons}
               initialShippingZones={initialShippingZones}
               initialCmsPages={initialCmsPages}
@@ -3690,7 +3671,7 @@ export default function AdminDashboardClient({
       {showProductModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div
-            className={`border rounded-2xl max-w-2xl w-full my-auto shadow-2xl flex flex-col max-h-[92vh] ${
+            className={`border rounded-2xl max-w-3xl w-full my-auto shadow-2xl flex flex-col max-h-[92vh] ${
               isDarkMode ? "bg-[#131929] border-[#1E2638] text-white" : "bg-white border-slate-200 text-slate-900"
             }`}
           >
@@ -3702,10 +3683,10 @@ export default function AdminDashboardClient({
                 </div>
                 <div>
                   <h3 className="font-black text-sm text-white">
-                    {editingProduct ? "Edit & Optimize Product" : "Create New Product Drop"}
+                    {editingProduct ? "Edit Product" : "Add New Product"}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    {editingProduct ? `Optimizing: ${editingProduct.name}` : "Configure product details, stock, pricing and Google SEO"}
+                    {editingProduct ? `Editing: ${editingProduct.name}` : "Fill in product details, pricing, images, and variants in one form"}
                   </p>
                 </div>
               </div>
@@ -3718,40 +3699,13 @@ export default function AdminDashboardClient({
               </button>
             </div>
 
-            {/* Modal Sub-Tabs */}
-            <div className="flex items-center gap-1.5 px-4 sm:px-5 pt-3 pb-2 border-b border-slate-800/40 bg-[#0C101C]/60 shrink-0 overflow-x-auto">
-              {[
-                { id: "general", label: "General & Stock", icon: Package },
-                { id: "pricing", label: "Pricing & Discounts", icon: DollarSign },
-                { id: "content", label: "Content & Variants", icon: Type },
-                { id: "media", label: "Pictures & Video", icon: ImageIcon },
-                { id: "seo", label: "Google SEO Suite", icon: Sparkles },
-              ].map((t) => {
-                const Icon = t.icon;
-                const isActive = prodModalTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setProdModalTab(t.id as any)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                      isActive
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800/40"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Modal Scrollable Form Body */}
-            <form onSubmit={handleSaveProduct} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
-              {/* TAB 1: GENERAL */}
-              {prodModalTab === "general" && (
-                <div className="space-y-3.5">
+            {/* Modal Scrollable Single Form Body */}
+            <form onSubmit={handleSaveProduct} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6 text-xs">
+              {/* SECTION 1: BASIC INFO & INVENTORY */}
+              <div className="space-y-3.5">
+                <h4 className="text-[11px] font-black uppercase tracking-wider text-indigo-400 border-b border-slate-800/60 pb-1.5">
+                  1. Basic Information &amp; Inventory
+                </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2">
                       <label className="block text-slate-400 mb-1 font-bold">Product Title / Name *</label>
@@ -3898,11 +3852,12 @@ export default function AdminDashboardClient({
                     </label>
                   </div>
                 </div>
-              )}
 
-              {/* TAB 2: PRICING */}
-              {prodModalTab === "pricing" && (
+              {/* SECTION 2: PRICING & DISCOUNTS */}
                 <div className="space-y-4">
+                  <h4 className="text-[11px] font-black uppercase tracking-wider text-indigo-400 border-b border-slate-800/60 pb-1.5">
+                    2. Pricing &amp; Discounts
+                  </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-slate-400 mb-1 font-bold">Selling Price (৳ BDT) *</label>
@@ -3945,11 +3900,12 @@ export default function AdminDashboardClient({
                     <p>Customers pay only ৳70 Advance Delivery Fee to confirm order. The remaining ৳{Number(editProdPrice) || 0} is collected upon delivery.</p>
                   </div>
                 </div>
-              )}
 
-              {/* TAB 3: CONTENT & VARIANTS */}
-              {prodModalTab === "content" && (
+              {/* SECTION 3: DESCRIPTIONS & VARIANTS */}
                 <div className="space-y-4">
+                  <h4 className="text-[11px] font-black uppercase tracking-wider text-indigo-400 border-b border-slate-800/60 pb-1.5">
+                    3. Descriptions &amp; Variants
+                  </h4>
                   <div>
                     <label className="block text-slate-400 mb-1 font-bold">Short Description &amp; Highlights</label>
                     <textarea
@@ -4126,11 +4082,12 @@ export default function AdminDashboardClient({
                     )}
                   </div>
                 </div>
-              )}
 
-              {/* TAB 4: MEDIA & GALLERY */}
-              {prodModalTab === "media" && (
+              {/* SECTION 4: PRODUCT IMAGES & VIDEO */}
                 <div className="space-y-4">
+                  <h4 className="text-[11px] font-black uppercase tracking-wider text-indigo-400 border-b border-slate-800/60 pb-1.5">
+                    4. Product Images &amp; Video
+                  </h4>
                   <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-bold text-white text-xs">Product Image Gallery</p>
@@ -4205,11 +4162,14 @@ export default function AdminDashboardClient({
                     />
                   </div>
                 </div>
-              )}
 
-              {/* TAB 5: SEO OPTIMIZATION SUITE */}
-              {prodModalTab === "seo" && (
-                <div className="space-y-4">
+              {/* SECTION 5: GOOGLE SEO (COLLAPSIBLE) */}
+              <details className="rounded-xl border border-slate-800/60 bg-[#0C101C]/40 p-3.5">
+                <summary className="cursor-pointer font-black text-[11px] uppercase tracking-wider text-indigo-400 flex items-center justify-between select-none">
+                  <span>5. Google SEO (Optional)</span>
+                  <span className="text-[10px] font-normal text-slate-400 normal-case">Click to expand</span>
+                </summary>
+                <div className="space-y-4 pt-3">
                   {/* Smart Auto-Generate Button */}
                   <div className="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex items-center justify-between gap-3">
                     <div>
@@ -4284,7 +4244,7 @@ export default function AdminDashboardClient({
                     </p>
                   </div>
                 </div>
-              )}
+              </details>
 
               {/* Modal Action Buttons */}
               <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-800/40">
