@@ -22,6 +22,8 @@ const AdminOmnichannelTab = dynamic(() => import("@/components/admin/AdminOmnich
 const AdminReviewsTab = dynamic(() => import("@/components/admin/AdminReviewsTab"), { ssr: false, loading: TabLoader });
 const AdminPagesTab = dynamic(() => import("@/components/admin/AdminPagesTab"), { ssr: false, loading: TabLoader });
 const AdminOrdersTab = dynamic(() => import("@/components/admin/AdminOrdersTab"), { ssr: false, loading: TabLoader });
+const AdminAuditTab = dynamic(() => import("@/components/admin/AdminAuditTab"), { ssr: false, loading: TabLoader });
+const MediaLibraryPickerModal = dynamic(() => import("@/components/admin/MediaLibraryPickerModal"), { ssr: false });
 import {
   LayoutDashboard,
   Package,
@@ -177,17 +179,36 @@ export default function AdminDashboardClient({
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [prodModalTab, setProdModalTab] = useState<"general" | "pricing" | "content" | "media" | "seo">("general");
   const [editProdName, setEditProdName] = useState("");
+  const [editProdNameBn, setEditProdNameBn] = useState("");
   const [editProdSlug, setEditProdSlug] = useState("");
+  const [editProdSku, setEditProdSku] = useState("");
+  const [editProdStatus, setEditProdStatus] = useState<"ACTIVE" | "DRAFT" | "ARCHIVED">("ACTIVE");
+  const [editProdWeightGrams, setEditProdWeightGrams] = useState("300");
+  const [editProdTags, setEditProdTags] = useState("");
   const [editProdPrice, setEditProdPrice] = useState("");
   const [editProdComparePrice, setEditProdComparePrice] = useState("");
   const [editProdCat, setEditProdCat] = useState("baby");
   const [editProdSubCat, setEditProdSubCat] = useState("");
   const [editProdStock, setEditProdStock] = useState("50");
   const [editProdDesc, setEditProdDesc] = useState("");
+  const [editProdDescBn, setEditProdDescBn] = useState("");
   const [editProdSizes, setEditProdSizes] = useState("");
   const [editProdColors, setEditProdColors] = useState("");
+  const [editProdVariants, setEditProdVariants] = useState<
+    Array<{
+      id?: string;
+      sku: string;
+      size: string;
+      color: string;
+      priceOverride: string;
+      compareAtPriceOverride: string;
+      stock: string;
+      isActive: boolean;
+    }>
+  >([]);
   const [editProdImages, setEditProdImages] = useState<string[]>([]);
   const [editNewImageUrl, setEditNewImageUrl] = useState("");
+  const [showMediaPickerModal, setShowMediaPickerModal] = useState(false);
   const [editProdVideoUrl, setEditProdVideoUrl] = useState("");
   const [editProdMetaTitle, setEditProdMetaTitle] = useState("");
   const [editProdMetaDesc, setEditProdMetaDesc] = useState("");
@@ -655,7 +676,22 @@ export default function AdminDashboardClient({
     (liveGatewayStatus.stripe ? 1 : 0);
 
   const customersList = useMemo(() => {
-    const map = new Map<string, { id?: string; name: string; phone: string; email?: string; address: string; city: string; orderCount: number; totalSpent: number; lastOrderDate?: any; isLead?: boolean }>();
+    const map = new Map<
+      string,
+      {
+        id?: string;
+        name: string;
+        phone: string;
+        email?: string;
+        address: string;
+        city: string;
+        orderCount: number;
+        totalSpent: number;
+        lastOrderDate?: any;
+        isLead?: boolean;
+        customerOrders: any[];
+      }
+    >();
 
     const getPhoneKey = (p: string) => {
       if (!p) return "";
@@ -677,26 +713,30 @@ export default function AdminDashboardClient({
         orderCount: c.totalOrders || 0,
         totalSpent: Number(c.totalSpent) || 0,
         lastOrderDate: c.lastOrderDate,
+        customerOrders: [],
       });
     });
 
-    // 2. Merge from Orders table to guarantee 100% complete data
+    // 2. Merge from Orders table so repeat orders & LTV are accurately summed
     orders.forEach((o) => {
       const phone = o.customerPhone;
       if (!phone) return;
       const key = getPhoneKey(phone);
-      const spent = Number(o.totalAmount) || 0;
-      const orderCity = o.destination === "INSIDE_DHAKA" ? "Dhaka" : (typeof o.destination === "string" && o.destination.startsWith("INTERNATIONAL") ? o.destination.replace("INTERNATIONAL_", "") : "Outside Dhaka");
-      
+      const orderCity =
+        o.destination === "INSIDE_DHAKA"
+          ? "Dhaka"
+          : typeof o.destination === "string" && o.destination.startsWith("INTERNATIONAL")
+          ? o.destination.replace("INTERNATIONAL_", "")
+          : "Outside Dhaka";
+
       if (map.has(key)) {
         const existing = map.get(key)!;
-        if (existing.orderCount === 0) {
-          existing.orderCount = 1;
-          existing.totalSpent = spent;
-        }
+        existing.customerOrders.push(o);
         if (!existing.address && o.address) existing.address = o.address;
         if (!existing.name || existing.name === "Customer") existing.name = o.customerName;
-        if (!existing.lastOrderDate) existing.lastOrderDate = o.createdAt;
+        if (!existing.lastOrderDate || new Date(o.createdAt) > new Date(existing.lastOrderDate)) {
+          existing.lastOrderDate = o.createdAt;
+        }
       } else {
         map.set(key, {
           id: o.id,
@@ -705,10 +745,24 @@ export default function AdminDashboardClient({
           email: o.customerEmail || undefined,
           address: o.address || "",
           city: orderCity,
-          orderCount: 1,
-          totalSpent: spent,
+          orderCount: 0,
+          totalSpent: 0,
           lastOrderDate: o.createdAt,
+          customerOrders: [o],
         });
+      }
+    });
+
+    // Recalculate orderCount & totalSpent from matched orders (excluding CANCELLED/RETURNED if desired, or all placed orders)
+    map.forEach((entry) => {
+      if (entry.customerOrders.length > 0) {
+        entry.customerOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const validOrders = entry.customerOrders.filter(
+          (o) => o.orderStatus !== "CANCELLED" && o.orderStatus !== "RETURNED"
+        );
+        const ordersForTotals = validOrders.length > 0 ? validOrders : entry.customerOrders;
+        entry.orderCount = Math.max(entry.orderCount, entry.customerOrders.length);
+        entry.totalSpent = ordersForTotals.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
       }
     });
 
@@ -728,6 +782,7 @@ export default function AdminDashboardClient({
           totalSpent: 0,
           lastOrderDate: l.updatedAt,
           isLead: true,
+          customerOrders: [],
         });
       }
     });
@@ -931,15 +986,22 @@ export default function AdminDashboardClient({
   const handleOpenAddProduct = () => {
     setEditingProduct(null);
     setEditProdName("");
+    setEditProdNameBn("");
     setEditProdSlug("");
+    setEditProdSku("");
+    setEditProdStatus("ACTIVE");
+    setEditProdWeightGrams("300");
+    setEditProdTags("");
     setEditProdPrice("");
     setEditProdComparePrice("");
     setEditProdCat(categories[0]?.slug || "baby");
     setEditProdSubCat("");
     setEditProdStock("50");
     setEditProdDesc("Premium curated baby product for comfort, safety and playful joy.");
+    setEditProdDescBn("");
     setEditProdSizes("0-6M, 6-12M, 1-2Y");
     setEditProdColors("Sky Blue, Pastel Pink, Cream");
+    setEditProdVariants([]);
     setEditProdImages(["/placeholder-product.svg"]);
     setEditNewImageUrl("");
     setEditProdVideoUrl("");
@@ -953,15 +1015,38 @@ export default function AdminDashboardClient({
   const handleOpenEditProduct = (p: any) => {
     setEditingProduct(p);
     setEditProdName(p.name || "");
+    setEditProdNameBn(p.nameBn || "");
     setEditProdSlug(p.slug || "");
+    setEditProdSku(p.sku || "");
+    setEditProdStatus((p.status === "DRAFT" || p.status === "ARCHIVED" ? p.status : "ACTIVE"));
+    setEditProdWeightGrams(p.weightGrams !== null && p.weightGrams !== undefined ? String(p.weightGrams) : "300");
+    setEditProdTags(p.tags || "");
     setEditProdPrice(p.price !== undefined ? p.price.toString() : "");
     setEditProdComparePrice(p.compareAtPrice !== null && p.compareAtPrice !== undefined ? p.compareAtPrice.toString() : "");
     setEditProdCat(p.category || "baby");
     setEditProdSubCat(p.subCategory || "");
     setEditProdStock(p.stock !== undefined ? p.stock.toString() : "50");
     setEditProdDesc(p.description || "");
+    setEditProdDescBn(p.descriptionBn || "");
     setEditProdSizes(p.sizes || "");
     setEditProdColors(p.colors || "");
+    setEditProdVariants(
+      Array.isArray(p.variants)
+        ? p.variants.map((v: any) => ({
+            id: v.id,
+            sku: v.sku || "",
+            size: v.size || "",
+            color: v.color || "",
+            priceOverride: v.priceOverride !== null && v.priceOverride !== undefined ? String(v.priceOverride) : "",
+            compareAtPriceOverride:
+              v.compareAtPriceOverride !== null && v.compareAtPriceOverride !== undefined
+                ? String(v.compareAtPriceOverride)
+                : "",
+            stock: v.stock !== undefined ? String(v.stock) : "0",
+            isActive: v.isActive !== false,
+          }))
+        : []
+    );
     setEditProdVideoUrl(p.videoUrl || "");
     setEditProdMetaTitle(p.metaTitle || "");
     setEditProdMetaDesc(p.metaDesc || "");
@@ -994,8 +1079,100 @@ export default function AdminDashboardClient({
 
   const handleAddEditImage = () => {
     if (!editNewImageUrl.trim()) return;
-    setEditProdImages([...editProdImages, editNewImageUrl.trim()]);
+    const base = editProdImages.filter((u) => u !== "/placeholder-product.svg");
+    const nextUrl = editNewImageUrl.trim();
+    setEditProdImages(base.includes(nextUrl) ? base : [...base, nextUrl]);
     setEditNewImageUrl("");
+  };
+
+  const handleMediaPickerSelect = (urls: string[]) => {
+    if (!urls.length) return;
+    const base = editProdImages.filter((u) => u !== "/placeholder-product.svg");
+    const merged = [...base];
+    for (const u of urls) {
+      if (u && !merged.includes(u)) merged.push(u);
+    }
+    setEditProdImages(merged.length > 0 ? merged : ["/placeholder-product.svg"]);
+  };
+
+  const handleAddVariant = () => {
+    setEditProdVariants((prev) => [
+      ...prev,
+      {
+        id: `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sku: "",
+        size: "",
+        color: "",
+        priceOverride: "",
+        compareAtPriceOverride: "",
+        stock: editProdStock || "0",
+        isActive: true,
+      },
+    ]);
+  };
+
+  const handleUpdateVariant = (
+    index: number,
+    field: "sku" | "size" | "color" | "priceOverride" | "compareAtPriceOverride" | "stock" | "isActive",
+    value: string | boolean
+  ) => {
+    setEditProdVariants((prev) =>
+      prev.map((v, i) => (i === index ? { ...v, [field]: value } : v))
+    );
+  };
+
+  const handleRemoveVariant = (index: number) => {
+    setEditProdVariants((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleGenerateVariantsFromOptions = () => {
+    const sizeList = editProdSizes
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const colorList = editProdColors
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    if (sizeList.length === 0 && colorList.length === 0) {
+      showToast("err", "Enter at least one size or color first.");
+      return;
+    }
+
+    const sizesToUse = sizeList.length > 0 ? sizeList : [""];
+    const colorsToUse = colorList.length > 0 ? colorList : [""];
+
+    const existingMap = new Map(
+      editProdVariants.map((v) => [`${v.size.trim().toLowerCase()}::${v.color.trim().toLowerCase()}`, v])
+    );
+
+    const next: typeof editProdVariants = [];
+    for (const s of sizesToUse) {
+      for (const c of colorsToUse) {
+        const key = `${s.toLowerCase()}::${c.toLowerCase()}`;
+        const existing = existingMap.get(key);
+        if (existing) {
+          next.push(existing);
+        } else {
+          const skuSuffix = [s, c]
+            .filter(Boolean)
+            .map((part) => part.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4))
+            .join("-");
+          next.push({
+            id: `tmp-${Date.now()}-${next.length}`,
+            sku: editProdSku ? `${editProdSku}-${skuSuffix}` : "",
+            size: s,
+            color: c,
+            priceOverride: "",
+            compareAtPriceOverride: "",
+            stock: editProdStock || "0",
+            isActive: true,
+          });
+        }
+      }
+    }
+    setEditProdVariants(next);
   };
 
   const handleRemoveEditImage = (index: number) => {
@@ -1025,15 +1202,31 @@ export default function AdminDashboardClient({
 
       const body: any = {
         name: editProdName.trim(),
+        nameBn: editProdNameBn.trim() || null,
         slug: cleanSlug,
+        sku: editProdSku.trim() || null,
+        status: editProdStatus,
+        weightGrams: editProdWeightGrams === "" ? null : Number(editProdWeightGrams),
+        tags: editProdTags.trim() || null,
         price: Number(editProdPrice),
         compareAtPrice: editProdComparePrice ? Number(editProdComparePrice) : null,
         category: editProdCat,
         subCategory: editProdSubCat.trim() || null,
         stock: Number(editProdStock) || 0,
         description: editProdDesc,
+        descriptionBn: editProdDescBn.trim() || null,
         sizes: editProdSizes.trim(),
         colors: editProdColors.trim(),
+        variants: editProdVariants.map((v) => ({
+          id: v.id,
+          sku: v.sku.trim() || null,
+          size: v.size.trim() || null,
+          color: v.color.trim() || null,
+          priceOverride: v.priceOverride !== "" ? Number(v.priceOverride) : null,
+          compareAtPriceOverride: v.compareAtPriceOverride !== "" ? Number(v.compareAtPriceOverride) : null,
+          stock: Number(v.stock) || 0,
+          isActive: v.isActive,
+        })),
         images: JSON.stringify(editProdImages.length > 0 ? editProdImages : [
           "/placeholder-product.svg"
         ]),
@@ -1267,6 +1460,46 @@ export default function AdminDashboardClient({
       }
     } catch {
       showToast("err", "Error updating password.");
+    }
+  };
+
+  // Toggle Staff Active / Suspended
+  const handleToggleUserStatus = async (user: any) => {
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: user.id, isActive: !user.isActive }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setUsers((prev) => prev.map((u) => (u.id === data.user.id ? data.user : u)));
+        showToast("ok", `${data.user.username} ${data.user.isActive ? "enabled" : "suspended"}.`);
+      } else {
+        showToast("err", data.message || "Failed to update account status.");
+      }
+    } catch {
+      showToast("err", "Error updating account status.");
+    }
+  };
+
+  // Change Staff Role
+  const handleChangeUserRole = async (userId: string, newRole: string) => {
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: userId, role: newRole }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setUsers((prev) => prev.map((u) => (u.id === data.user.id ? data.user : u)));
+        showToast("ok", `Role updated to ${data.user.role}.`);
+      } else {
+        showToast("err", data.message || "Failed to update role.");
+      }
+    } catch {
+      showToast("err", "Error updating role.");
     }
   };
 
@@ -1771,6 +2004,21 @@ export default function AdminDashboardClient({
                     >
                       <Key className="w-4 h-4" />
                       <span>Staff & Passwords</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setActiveMenu("audit");
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition ${
+                        activeMenu === "audit"
+                          ? "bg-indigo-600/15 text-indigo-300 font-bold"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Activity className="w-4 h-4" />
+                      <span>Audit Logs</span>
                     </button>
                   </div>
                 )}
@@ -3223,6 +3471,20 @@ export default function AdminDashboardClient({
               orders={orders}
               customersList={customersList}
               isDarkMode={isDarkMode}
+              savedTemplatesJson={settings["omnichannel_templates"]}
+              onSaveTemplates={async (templatesJson: string) => {
+                setSettings((prev) => ({ ...prev, omnichannel_templates: templatesJson }));
+                const res = await fetch("/api/admin/settings", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ omnichannel_templates: templatesJson }),
+                });
+                if (res.ok) {
+                  showToast("ok", "Omnichannel template saved!");
+                } else {
+                  showToast("err", "Failed to save template to server.");
+                }
+              }}
             />
           )}
 
@@ -3316,33 +3578,72 @@ export default function AdminDashboardClient({
               </div>
 
               <div className="space-y-2">
-                {users.map((u) => (
-                  <div
-                    key={u.id}
-                    className={`p-3.5 rounded-lg border flex items-center justify-between ${
-                      isDarkMode ? "bg-[#0C101C] border-[#1E2638]" : "bg-slate-50 border-slate-200"
-                    }`}
-                  >
-                    <div>
-                      <div className="font-bold text-xs">{u.name || u.username}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">@{u.username} • {u.role}</div>
+                {users.map((u) => {
+                  const isSelf = u.username === currentAdmin?.username;
+                  return (
+                    <div
+                      key={u.id}
+                      className={`p-3.5 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
+                        isDarkMode ? "bg-[#0C101C] border-[#1E2638]" : "bg-slate-50 border-slate-200"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs">{u.name || u.username}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              u.isActive !== false
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-rose-500/15 text-rose-400"
+                            }`}
+                          >
+                            {u.isActive !== false ? "Active" : "Suspended"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-mono">@{u.username}</div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={u.role}
+                          disabled={isSelf}
+                          onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
+                          className="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-white text-xs font-semibold disabled:opacity-50"
+                          title={isSelf ? "Cannot change your own role" : "Change staff role"}
+                        >
+                          <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                          <option value="MANAGER">MANAGER</option>
+                          <option value="DISPATCH">DISPATCH</option>
+                          <option value="SUPPORT">SUPPORT</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => handleToggleUserStatus(u)}
+                          className={`px-2.5 py-1 rounded text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+                            u.isActive !== false
+                              ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                              : "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                          }`}
+                        >
+                          {u.isActive !== false ? "Suspend" : "Enable"}
+                        </button>
+                        <button
+                          onClick={() => setChangePassUserId(u.id)}
+                          className="px-2.5 py-1 rounded bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Change Password
+                        </button>
+                        <button
+                          disabled={isSelf}
+                          onClick={() => handleDeleteUser(u.id)}
+                          className="p-1 rounded text-slate-400 hover:text-red-400 disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setChangePassUserId(u.id)}
-                        className="px-2.5 py-1 rounded bg-slate-700 text-white text-xs font-semibold"
-                      >
-                        Change Password
-                      </button>
-                      <button
-                        onClick={() => handleDeleteUser(u.id)}
-                        className="p-1 rounded text-slate-400 hover:text-red-400"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {changePassUserId && (
@@ -3350,7 +3651,8 @@ export default function AdminDashboardClient({
                   <div className="text-xs font-bold">New Password:</div>
                   <div className="flex gap-2">
                     <input
-                      type="text"
+                      type="password"
+                      autoComplete="new-password"
                       value={newPasswordVal}
                       onChange={(e) => setNewPasswordVal(e.target.value)}
                       placeholder="Enter new password..."
@@ -3358,13 +3660,16 @@ export default function AdminDashboardClient({
                     />
                     <button
                       onClick={() => handleUpdatePassword(changePassUserId)}
-                      className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold"
+                      className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer"
                     >
                       Update
                     </button>
                     <button
-                      onClick={() => setChangePassUserId(null)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-400"
+                      onClick={() => {
+                        setChangePassUserId(null);
+                        setNewPasswordVal("");
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-400 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -3373,6 +3678,11 @@ export default function AdminDashboardClient({
               )}
             </div>
           )}
+
+          {/* ==================================================== */}
+          {/* 10. AUDIT LOGS (SUPER ADMIN ONLY)                    */}
+          {/* ==================================================== */}
+          {activeMenu === "audit" && isSuperAdmin && <AdminAuditTab isDarkMode={isDarkMode} />}
         </div>
       </main>
 
@@ -3442,20 +3752,46 @@ export default function AdminDashboardClient({
               {/* TAB 1: GENERAL */}
               {prodModalTab === "general" && (
                 <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-slate-400 mb-1 font-bold">Product Title / Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={editProdName}
+                        onChange={(e) => {
+                          setEditProdName(e.target.value);
+                          if (!editingProduct) {
+                            setEditProdSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+                          }
+                        }}
+                        placeholder="e.g. Anti-Colic Natural Latch Feeding Bottle 240ml"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white font-semibold focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-400 mb-1 font-bold">Status</label>
+                      <select
+                        value={editProdStatus}
+                        onChange={(e) => setEditProdStatus(e.target.value as "ACTIVE" | "DRAFT" | "ARCHIVED")}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white font-semibold focus:outline-none focus:border-indigo-500"
+                      >
+                        <option value="ACTIVE">Active (Published)</option>
+                        <option value="DRAFT">Draft (Hidden)</option>
+                        <option value="ARCHIVED">Archived</option>
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-slate-400 mb-1 font-bold">Product Title / Name *</label>
+                    <label className="block text-slate-400 mb-1 font-bold">Bangla Title (বাংলা নাম)</label>
                     <input
                       type="text"
-                      required
-                      value={editProdName}
-                      onChange={(e) => {
-                        setEditProdName(e.target.value);
-                        if (!editingProduct) {
-                          setEditProdSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
-                        }
-                      }}
-                      placeholder="e.g. Anti-Colic Natural Latch Feeding Bottle 240ml"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white font-semibold focus:outline-none focus:border-indigo-500"
+                      value={editProdNameBn}
+                      onChange={(e) => setEditProdNameBn(e.target.value)}
+                      placeholder="যেমন: অ্যান্টি-কলিক ফিডিং বোতল ২৪০ মিলি"
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 
@@ -3488,26 +3824,63 @@ export default function AdminDashboardClient({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-slate-400 mb-1 font-bold">Sub-Category (Optional)</label>
                       <input
                         type="text"
                         value={editProdSubCat}
                         onChange={(e) => setEditProdSubCat(e.target.value)}
-                        placeholder="e.g. Bottles, Teethers, Sets"
+                        placeholder="e.g. Bottles, Teethers"
                         className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white"
                       />
                     </div>
 
                     <div>
+                      <label className="block text-slate-400 mb-1 font-bold">SKU</label>
+                      <input
+                        type="text"
+                        value={editProdSku}
+                        onChange={(e) => setEditProdSku(e.target.value)}
+                        placeholder="e.g. RC-BOT-240"
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white font-mono text-[11px]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-400 mb-1 font-bold">Weight (Grams)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editProdWeightGrams}
+                        onChange={(e) => setEditProdWeightGrams(e.target.value)}
+                        placeholder="300"
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
                       <label className="block text-slate-400 mb-1 font-bold">Stock Quantity (In-Inventory) *</label>
                       <input
                         type="number"
                         required
+                        min={0}
                         value={editProdStock}
                         onChange={(e) => setEditProdStock(e.target.value)}
                         placeholder="50"
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-400 mb-1 font-bold">Tags (Comma Separated)</label>
+                      <input
+                        type="text"
+                        value={editProdTags}
+                        onChange={(e) => setEditProdTags(e.target.value)}
+                        placeholder="newborn, bpa-free, feeding"
                         className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white"
                       />
                     </div>
@@ -3589,6 +3962,17 @@ export default function AdminDashboardClient({
                     <span className="text-[10px] text-slate-500">Appears on product catalog cards and top details summary.</span>
                   </div>
 
+                  <div>
+                    <label className="block text-slate-400 mb-1 font-bold">Bangla Description (বাংলা বিবরণ)</label>
+                    <textarea
+                      rows={3}
+                      value={editProdDescBn}
+                      onChange={(e) => setEditProdDescBn(e.target.value)}
+                      placeholder="বাংলায় পণ্যের বিস্তারিত বিবরণ লিখুন..."
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#0C101C] border border-[#1E2638] text-white leading-relaxed"
+                    />
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-slate-400 mb-1 font-bold">Available Sizes / Age Group (Comma Separated)</label>
@@ -3614,14 +3998,158 @@ export default function AdminDashboardClient({
                       <span className="text-[10px] text-slate-500 mt-1 block">Separated by comma</span>
                     </div>
                   </div>
+
+                  {/* Per-Variant Stock & Price Controls */}
+                  <div className="pt-2 border-t border-slate-800/60 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-bold text-white text-xs">Per-Variant Stock &amp; Price Controls</h4>
+                        <p className="text-[10px] text-slate-400">
+                          Optional per-variant inventory, SKU, and price overrides (leave price blank to use base price).
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleGenerateVariantsFromOptions}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer"
+                        >
+                          Generate from Sizes/Colors
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddVariant}
+                          className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Variant</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {editProdVariants.length === 0 ? (
+                      <div className="p-3 rounded-xl bg-[#0C101C] border border-[#1E2638] text-[11px] text-slate-400 text-center">
+                        No explicit variants configured. Product uses base stock ({editProdStock || 0}) and base price (৳{editProdPrice || 0}).
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {editProdVariants.map((variant, idx) => (
+                          <div
+                            key={variant.id || idx}
+                            className="p-2.5 rounded-xl bg-[#0C101C] border border-[#1E2638] grid grid-cols-2 sm:grid-cols-7 gap-2 items-end"
+                          >
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Size</label>
+                              <input
+                                type="text"
+                                value={variant.size}
+                                onChange={(e) => handleUpdateVariant(idx, "size", e.target.value)}
+                                placeholder="0-6M"
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-white text-[11px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Color</label>
+                              <input
+                                type="text"
+                                value={variant.color}
+                                onChange={(e) => handleUpdateVariant(idx, "color", e.target.value)}
+                                placeholder="Blue"
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-white text-[11px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">SKU</label>
+                              <input
+                                type="text"
+                                value={variant.sku}
+                                onChange={(e) => handleUpdateVariant(idx, "sku", e.target.value)}
+                                placeholder="SKU-1"
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-white font-mono text-[11px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Stock *</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={variant.stock}
+                                onChange={(e) => handleUpdateVariant(idx, "stock", e.target.value)}
+                                placeholder="0"
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-white text-[11px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Price (৳)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={variant.priceOverride}
+                                onChange={(e) => handleUpdateVariant(idx, "priceOverride", e.target.value)}
+                                placeholder={editProdPrice || "Base"}
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-amber-300 text-[11px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Compare (৳)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={variant.compareAtPriceOverride}
+                                onChange={(e) => handleUpdateVariant(idx, "compareAtPriceOverride", e.target.value)}
+                                placeholder={editProdComparePrice || "None"}
+                                className="w-full px-2 py-1.5 rounded-lg bg-[#131929] border border-[#1E2638] text-slate-300 text-[11px]"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-1 pb-1">
+                              <label className="flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={variant.isActive}
+                                  onChange={(e) => handleUpdateVariant(idx, "isActive", e.target.checked)}
+                                  className="rounded accent-indigo-500"
+                                />
+                                <span>On</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveVariant(idx)}
+                                className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 cursor-pointer"
+                                title="Remove Variant"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* TAB 4: MEDIA & GALLERY */}
               {prodModalTab === "media" && (
                 <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-white text-xs">Product Image Gallery</p>
+                      <p className="text-[11px] text-slate-400">
+                        Pick existing assets or upload new product photos directly from the Media Library.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMediaPickerModal(true)}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-sm"
+                    >
+                      <ImageIcon className="w-4 h-4" />
+                      <span>Pick from Media Library</span>
+                    </button>
+                  </div>
+
                   <div>
-                    <label className="block text-slate-400 mb-1 font-bold">Add New Image URL</label>
+                    <label className="block text-slate-400 mb-1 font-bold">Or Add Image by URL</label>
                     <div className="flex gap-2">
                       <input
                         type="url"
@@ -3633,9 +4161,9 @@ export default function AdminDashboardClient({
                       <button
                         type="button"
                         onClick={handleAddEditImage}
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold whitespace-nowrap cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold whitespace-nowrap cursor-pointer"
                       >
-                        Add Picture
+                        Add URL
                       </button>
                     </div>
                   </div>
@@ -3790,6 +4318,15 @@ export default function AdminDashboardClient({
         </div>
       )}
 
+      <MediaLibraryPickerModal
+        isOpen={showMediaPickerModal}
+        onClose={() => setShowMediaPickerModal(false)}
+        onSelect={handleMediaPickerSelect}
+        initialAssets={initialMediaAssets}
+        isDarkMode={isDarkMode}
+        multiple
+      />
+
       {/* MODAL 2: ADD USER */}
       {showAddUserModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3845,7 +4382,8 @@ export default function AdminDashboardClient({
               <div>
                 <label className="block text-slate-400 mb-1 font-semibold">Password *</label>
                 <input
-                  type="text"
+                  type="password"
+                  autoComplete="new-password"
                   required
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}

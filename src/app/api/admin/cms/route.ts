@@ -23,6 +23,19 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
+    if (body.kind === "navigation_reorder" && Array.isArray(body.items)) {
+      await prisma.$transaction(
+        body.items.map((item: { id: string; sortOrder: number }) =>
+          prisma.navigationItem.update({
+            where: { id: item.id },
+            data: { sortOrder: Number(item.sortOrder) || 0 },
+          })
+        )
+      );
+      revalidateStorefrontCache();
+      return NextResponse.json({ success: true });
+    }
+
     if (body.kind === "navigation") {
       if (body.id) {
         const nav = await prisma.navigationItem.update({

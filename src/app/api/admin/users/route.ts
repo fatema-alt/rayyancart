@@ -137,7 +137,15 @@ export async function PATCH(req: NextRequest) {
       }
       dataToUpdate.role = normalizedRole;
     }
-    if (typeof isActive === "boolean") dataToUpdate.isActive = isActive;
+    if (typeof isActive === "boolean") {
+      if (!isActive) {
+        const target = await prisma.adminUser.findUnique({ where: { id }, select: { username: true } });
+        if (target && target.username === admin.username) {
+          return NextResponse.json({ message: "You cannot suspend your own active account." }, { status: 400 });
+        }
+      }
+      dataToUpdate.isActive = isActive;
+    }
     if (name) dataToUpdate.name = String(name).trim();
 
     const updated = await prisma.adminUser.update({

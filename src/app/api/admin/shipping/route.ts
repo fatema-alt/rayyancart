@@ -22,26 +22,38 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     if (body.kind === "currency") {
+      const countryCode = String(body.countryCode || "").trim().toUpperCase();
+      const currencyCode = String(body.currencyCode || "").trim().toUpperCase();
+      const rateVal = Number(body.rateAgainstBdt);
+      if (!countryCode || !body.countryName || !currencyCode || !body.symbol || !Number.isFinite(rateVal) || rateVal <= 0) {
+        return NextResponse.json(
+          { error: "Valid country code, country name, currency code, symbol, and positive rate are required" },
+          { status: 400 }
+        );
+      }
+
       const rate = await prisma.currencyRate.upsert({
-        where: { countryCode: String(body.countryCode).toUpperCase() },
+        where: { countryCode },
         update: {
-          countryName: body.countryName,
-          currencyCode: body.currencyCode,
-          symbol: body.symbol,
+          countryName: String(body.countryName).trim(),
+          currencyCode,
+          symbol: String(body.symbol).trim(),
           flag: body.flag || "🌐",
           phonePrefix: body.phonePrefix || "+1",
-          rateAgainstBdt: Number(body.rateAgainstBdt) || 1,
+          rateAgainstBdt: rateVal,
           isActive: body.isActive !== false,
+          ...(body.sortOrder !== undefined ? { sortOrder: Number(body.sortOrder) || 0 } : {}),
         },
         create: {
-          countryCode: String(body.countryCode).toUpperCase(),
-          countryName: body.countryName,
-          currencyCode: body.currencyCode,
-          symbol: body.symbol,
+          countryCode,
+          countryName: String(body.countryName).trim(),
+          currencyCode,
+          symbol: String(body.symbol).trim(),
           flag: body.flag || "🌐",
           phonePrefix: body.phonePrefix || "+1",
-          rateAgainstBdt: Number(body.rateAgainstBdt) || 1,
+          rateAgainstBdt: rateVal,
           isActive: body.isActive !== false,
+          sortOrder: Number(body.sortOrder) || 0,
         },
       });
       revalidateStorefrontCache();
@@ -94,10 +106,16 @@ export async function DELETE(req: NextRequest) {
   const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
   if (auth.errorResponse) return auth.errorResponse;
 
-  const id = new URL(req.url).searchParams.get("id");
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  const kind = searchParams.get("kind");
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
-  await prisma.shippingZone.delete({ where: { id } });
+  if (kind === "currency") {
+    await prisma.currencyRate.delete({ where: { id } });
+  } else {
+    await prisma.shippingZone.delete({ where: { id } });
+  }
   revalidateStorefrontCache();
   return NextResponse.json({ success: true });
 }

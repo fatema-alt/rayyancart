@@ -62,6 +62,7 @@ export default async function AdminPage() {
         take: 250,
       }),
       prisma.product.findMany({
+        include: { variants: { orderBy: { createdAt: "asc" } } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.siteSetting.findMany(),

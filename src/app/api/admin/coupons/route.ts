@@ -56,6 +56,51 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
+  if (auth.errorResponse) return auth.errorResponse;
+  const admin = auth.admin;
+
+  try {
+    const body = await req.json();
+    const id = String(body.id || "").trim();
+    if (!id) {
+      return NextResponse.json({ error: "Coupon ID is required" }, { status: 400 });
+    }
+
+    const updateData: any = {};
+    if (body.isActive !== undefined) updateData.isActive = Boolean(body.isActive);
+    if (body.title !== undefined) updateData.title = body.title ? String(body.title).trim() : null;
+    if (body.minOrderAmount !== undefined) updateData.minOrderAmount = Math.max(0, Number(body.minOrderAmount) || 0);
+    if (body.maxDiscountAmount !== undefined) {
+      updateData.maxDiscountAmount = body.maxDiscountAmount ? Number(body.maxDiscountAmount) : null;
+    }
+    if (body.usageLimit !== undefined) {
+      updateData.usageLimit = body.usageLimit ? Math.max(1, Math.floor(Number(body.usageLimit))) : null;
+    }
+    if (body.expiresAt !== undefined) {
+      updateData.expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
+    }
+
+    const coupon = await prisma.coupon.update({
+      where: { id },
+      data: updateData,
+    });
+
+    await logAdminAction({
+      adminUsername: admin.username,
+      action: "UPDATE_COUPON",
+      entityType: "Coupon",
+      entityId: coupon.id,
+      details: { code: coupon.code, updatedFields: Object.keys(updateData) },
+    });
+
+    return NextResponse.json({ success: true, coupon });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || "Failed to update coupon" }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   const auth = await requireAdmin(req, ["SUPER_ADMIN", "MANAGER"]);
   if (auth.errorResponse) return auth.errorResponse;

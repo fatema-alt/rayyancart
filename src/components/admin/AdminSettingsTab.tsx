@@ -1,9 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Check, CheckCircle, Globe, Sparkles, Layers, Plus, ExternalLink, AlertCircle } from "lucide-react";
+import {
+  Check,
+  CheckCircle,
+  Globe,
+  Sparkles,
+  Layers,
+  Plus,
+  ExternalLink,
+  AlertCircle,
+  ArrowUp,
+  ArrowDown,
+  Edit3,
+  Trash2,
+  RefreshCw,
+} from "lucide-react";
 import { parseThemeConfig, StorefrontThemeConfig } from "@/lib/themeConfig";
 
 const ThemeStudio = dynamic(() => import("@/components/admin/ThemeStudio"), {
@@ -74,15 +88,145 @@ export default function AdminSettingsTab({
   const [newCouponType, setNewCouponType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
   const [newCouponValue, setNewCouponValue] = useState("10");
   const [newCouponMinOrder, setNewCouponMinOrder] = useState("0");
+  const [newCouponMaxDiscount, setNewCouponMaxDiscount] = useState("");
+  const [newCouponUsageLimit, setNewCouponUsageLimit] = useState("");
+  const [newCouponExpiresAt, setNewCouponExpiresAt] = useState("");
+  const [newCouponIsActive, setNewCouponIsActive] = useState(true);
 
   const [newZoneCode, setNewZoneCode] = useState("");
   const [newZoneName, setNewZoneName] = useState("");
+  const [newZoneCountryCode, setNewZoneCountryCode] = useState("BGD");
   const [newZoneFee, setNewZoneFee] = useState("70");
+  const [newZoneFreeMin, setNewZoneFreeMin] = useState("");
+  const [newZoneAdvanceType, setNewZoneAdvanceType] = useState<"DELIVERY_FEE" | "FIXED" | "PERCENTAGE" | "FULL">("DELIVERY_FEE");
+  const [newZoneAdvanceVal, setNewZoneAdvanceVal] = useState("70");
   const [newZoneDays, setNewZoneDays] = useState("24-48 Hours");
+  const [newZoneCourier, setNewZoneCourier] = useState("Steadfast & Pathao");
+  const [newZoneActive, setNewZoneActive] = useState(true);
 
+  const [currencyRates, setCurrencyRates] = useState<any[]>([]);
+  const [loadingCurrencies, setLoadingCurrencies] = useState(false);
+  const [currCountryCode, setCurrCountryCode] = useState("");
+  const [currCountryName, setCurrCountryName] = useState("");
+  const [currCode, setCurrCode] = useState("");
+  const [currSymbol, setCurrSymbol] = useState("");
+  const [currFlag, setCurrFlag] = useState("🌐");
+  const [currPhonePrefix, setCurrPhonePrefix] = useState("+1");
+  const [currRateAgainstBdt, setCurrRateAgainstBdt] = useState("1");
+  const [currIsActive, setCurrIsActive] = useState(true);
+
+  const [editingNavId, setEditingNavId] = useState<string | null>(null);
   const [navLocationInput, setNavLocationInput] = useState("HEADER");
   const [navLabelInput, setNavLabelInput] = useState("");
+  const [navLabelBnInput, setNavLabelBnInput] = useState("");
   const [navHrefInput, setNavHrefInput] = useState("");
+  const [navIsActiveInput, setNavIsActiveInput] = useState(true);
+  const [navOpenInNewTabInput, setNavOpenInNewTabInput] = useState(false);
+
+  const fetchShippingAndCurrencies = async () => {
+    setLoadingCurrencies(true);
+    try {
+      const res = await fetch("/api/admin/shipping");
+      const data = await res.json();
+      if (res.ok) {
+        if (Array.isArray(data.currencies)) setCurrencyRates(data.currencies);
+        if (Array.isArray(data.zones)) setShippingZones(data.zones);
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setLoadingCurrencies(false);
+    }
+  };
+
+  useEffect(() => {
+    if (settingsTab === "delivery") {
+      fetchShippingAndCurrencies();
+    }
+  }, [settingsTab]);
+
+  const handleSaveCurrencyRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/shipping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "currency",
+        countryCode: currCountryCode,
+        countryName: currCountryName,
+        currencyCode: currCode,
+        symbol: currSymbol,
+        flag: currFlag || "🌐",
+        phonePrefix: currPhonePrefix || "+1",
+        rateAgainstBdt: Number(currRateAgainstBdt) || 1,
+        isActive: currIsActive,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.currency) {
+      setCurrencyRates((prev) => {
+        const exists = prev.some((c) => c.id === data.currency.id);
+        return exists ? prev.map((c) => (c.id === data.currency.id ? data.currency : c)) : [...prev, data.currency];
+      });
+      setCurrCountryCode("");
+      setCurrCountryName("");
+      setCurrCode("");
+      setCurrSymbol("");
+      setCurrFlag("🌐");
+      setCurrPhonePrefix("+1");
+      setCurrRateAgainstBdt("1");
+      setCurrIsActive(true);
+      onSuccessToast(`Currency rate ${data.currency.currencyCode} (${data.currency.countryCode}) saved!`);
+    } else {
+      showError(data.error || "Failed to save currency rate");
+    }
+  };
+
+  const handleEditCurrencyRate = (c: any) => {
+    setCurrCountryCode(c.countryCode || "");
+    setCurrCountryName(c.countryName || "");
+    setCurrCode(c.currencyCode || "");
+    setCurrSymbol(c.symbol || "");
+    setCurrFlag(c.flag || "🌐");
+    setCurrPhonePrefix(c.phonePrefix || "+1");
+    setCurrRateAgainstBdt(String(c.rateAgainstBdt ?? 1));
+    setCurrIsActive(c.isActive !== false);
+  };
+
+  const handleToggleCurrencyActive = async (c: any) => {
+    const res = await fetch("/api/admin/shipping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "currency",
+        countryCode: c.countryCode,
+        countryName: c.countryName,
+        currencyCode: c.currencyCode,
+        symbol: c.symbol,
+        flag: c.flag,
+        phonePrefix: c.phonePrefix,
+        rateAgainstBdt: c.rateAgainstBdt,
+        isActive: !c.isActive,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.currency) {
+      setCurrencyRates((prev) => prev.map((item) => (item.id === data.currency.id ? data.currency : item)));
+      onSuccessToast(`${data.currency.currencyCode} ${data.currency.isActive ? "enabled" : "paused"}.`);
+    } else {
+      showError(data.error || "Failed to update currency");
+    }
+  };
+
+  const handleDeleteCurrencyRate = async (id: string) => {
+    const res = await fetch(`/api/admin/shipping?kind=currency&id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (res.ok) {
+      setCurrencyRates((prev) => prev.filter((c) => c.id !== id));
+      onSuccessToast("Currency rate removed.");
+    } else {
+      showError("Failed to remove currency rate");
+    }
+  };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,15 +238,38 @@ export default function AdminSettingsTab({
         discountType: newCouponType,
         discountValue: Number(newCouponValue),
         minOrderAmount: Number(newCouponMinOrder) || 0,
+        maxDiscountAmount: newCouponMaxDiscount ? Number(newCouponMaxDiscount) : null,
+        usageLimit: newCouponUsageLimit ? Number(newCouponUsageLimit) : null,
+        expiresAt: newCouponExpiresAt || null,
+        isActive: newCouponIsActive,
       }),
     });
     const data = await res.json();
     if (res.ok && data.coupon) {
       setCouponsList([data.coupon, ...couponsList]);
       setNewCouponCode("");
+      setNewCouponMaxDiscount("");
+      setNewCouponUsageLimit("");
+      setNewCouponExpiresAt("");
+      setNewCouponIsActive(true);
       onSuccessToast(`Coupon ${data.coupon.code} created!`);
     } else {
       showError(data.error || "Failed to create coupon");
+    }
+  };
+
+  const handleToggleCouponActive = async (coupon: any) => {
+    const res = await fetch("/api/admin/coupons", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: coupon.id, isActive: !coupon.isActive }),
+    });
+    const data = await res.json();
+    if (res.ok && data.coupon) {
+      setCouponsList((prev) => prev.map((c) => (c.id === data.coupon.id ? data.coupon : c)));
+      onSuccessToast(`Coupon ${data.coupon.code} ${data.coupon.isActive ? "activated" : "paused"}.`);
+    } else {
+      showError(data.error || "Failed to update coupon status");
     }
   };
 
@@ -124,10 +291,19 @@ export default function AdminSettingsTab({
       body: JSON.stringify({
         code: newZoneCode,
         name: newZoneName,
-        countryCode: "BGD",
+        countryCode: newZoneCountryCode || "BGD",
         deliveryFeeBdt: Number(newZoneFee) || 0,
-        advanceFeeValue: Number(newZoneFee) || 0,
+        freeShippingMinBdt: newZoneFreeMin !== "" ? Number(newZoneFreeMin) : null,
+        advanceFeeType: newZoneAdvanceType,
+        advanceFeeValue:
+          newZoneAdvanceType === "DELIVERY_FEE"
+            ? Number(newZoneFee) || 0
+            : newZoneAdvanceType === "FULL"
+            ? 100
+            : Number(newZoneAdvanceVal) || 0,
         estimatedDays: newZoneDays,
+        courierName: newZoneCourier || "Steadfast & Pathao",
+        isActive: newZoneActive,
       }),
     });
     const data = await res.json();
@@ -138,10 +314,31 @@ export default function AdminSettingsTab({
       });
       setNewZoneCode("");
       setNewZoneName("");
+      setNewZoneCountryCode("BGD");
+      setNewZoneFee("70");
+      setNewZoneFreeMin("");
+      setNewZoneAdvanceType("DELIVERY_FEE");
+      setNewZoneAdvanceVal("70");
+      setNewZoneDays("24-48 Hours");
+      setNewZoneCourier("Steadfast & Pathao");
+      setNewZoneActive(true);
       onSuccessToast(`Shipping zone ${data.zone.code} saved!`);
     } else {
       showError(data.error || "Failed to save shipping zone");
     }
+  };
+
+  const handleEditShippingZone = (z: any) => {
+    setNewZoneCode(z.code || "");
+    setNewZoneName(z.name || "");
+    setNewZoneCountryCode(z.countryCode || "BGD");
+    setNewZoneFee(String(z.deliveryFeeBdt ?? 0));
+    setNewZoneFreeMin(z.freeShippingMinBdt !== null && z.freeShippingMinBdt !== undefined ? String(z.freeShippingMinBdt) : "");
+    setNewZoneAdvanceType((z.advanceFeeType as any) || "DELIVERY_FEE");
+    setNewZoneAdvanceVal(String(z.advanceFeeValue ?? z.deliveryFeeBdt ?? 0));
+    setNewZoneDays(z.estimatedDays || "24-48 Hours");
+    setNewZoneCourier(z.courierName || "Steadfast & Pathao");
+    setNewZoneActive(z.isActive !== false);
   };
 
   const handleDeleteShippingZone = async (id: string) => {
@@ -156,24 +353,96 @@ export default function AdminSettingsTab({
 
   const handleSaveNavItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    const editingItem = editingNavId ? navItems.find((n) => n.id === editingNavId) : null;
+    const sameLocationItems = navItems.filter((n) => n.location === navLocationInput);
+    const nextSortOrder = editingItem
+      ? editingItem.sortOrder ?? 0
+      : sameLocationItems.length > 0
+      ? Math.max(...sameLocationItems.map((n) => Number(n.sortOrder) || 0)) + 1
+      : 0;
+
     const res = await fetch("/api/admin/cms", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         kind: "navigation",
+        ...(editingNavId ? { id: editingNavId } : {}),
         location: navLocationInput,
         label: navLabelInput,
+        labelBn: navLabelBnInput.trim() || null,
         href: navHrefInput,
+        sortOrder: nextSortOrder,
+        isActive: navIsActiveInput,
+        openInNewTab: navOpenInNewTabInput,
       }),
     });
     const data = await res.json();
     if (res.ok && data.navItem) {
-      setNavItems([...navItems, data.navItem]);
+      if (editingNavId) {
+        setNavItems((prev) => prev.map((n) => (n.id === data.navItem.id ? data.navItem : n)));
+        onSuccessToast("Navigation link updated!");
+      } else {
+        setNavItems((prev) => [...prev, data.navItem]);
+        onSuccessToast("Navigation link added!");
+      }
+      setEditingNavId(null);
       setNavLabelInput("");
+      setNavLabelBnInput("");
       setNavHrefInput("");
-      onSuccessToast("Navigation link added!");
+      setNavIsActiveInput(true);
+      setNavOpenInNewTabInput(false);
     } else {
-      showError(data.error || "Failed to add navigation link");
+      showError(data.error || "Failed to save navigation link");
+    }
+  };
+
+  const handleEditNavItem = (item: any) => {
+    setEditingNavId(item.id);
+    setNavLocationInput(item.location || "HEADER");
+    setNavLabelInput(item.label || "");
+    setNavLabelBnInput(item.labelBn || "");
+    setNavHrefInput(item.href || "");
+    setNavIsActiveInput(item.isActive !== false);
+    setNavOpenInNewTabInput(Boolean(item.openInNewTab));
+  };
+
+  const handleCancelEditNav = () => {
+    setEditingNavId(null);
+    setNavLabelInput("");
+    setNavLabelBnInput("");
+    setNavHrefInput("");
+    setNavIsActiveInput(true);
+    setNavOpenInNewTabInput(false);
+  };
+
+  const handleMoveNavItem = async (item: any, direction: -1 | 1) => {
+    const group = navItems
+      .filter((n) => n.location === item.location)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const idx = group.findIndex((n) => n.id === item.id);
+    const targetIdx = idx + direction;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= group.length) return;
+
+    const reordered = [...group];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    const updatedOrders = reordered.map((n, orderIdx) => ({ id: n.id, sortOrder: orderIdx }));
+    const orderMap = new Map(updatedOrders.map((u) => [u.id, u.sortOrder]));
+
+    setNavItems((prev) =>
+      prev.map((n) => (orderMap.has(n.id) ? { ...n, sortOrder: orderMap.get(n.id) } : n))
+    );
+
+    const res = await fetch("/api/admin/cms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "navigation_reorder", items: updatedOrders }),
+    });
+    if (res.ok) {
+      onSuccessToast("Navigation order updated!");
+    } else {
+      showError("Failed to reorder navigation links");
     }
   };
 
@@ -181,6 +450,7 @@ export default function AdminSettingsTab({
     const res = await fetch(`/api/admin/cms?kind=navigation&id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) {
       setNavItems((prev) => prev.filter((n) => n.id !== id));
+      if (editingNavId === id) handleCancelEditNav();
       onSuccessToast("Navigation link removed.");
     } else {
       showError("Failed to remove navigation link");
@@ -386,58 +656,348 @@ export default function AdminSettingsTab({
 
           <div className="pt-4 border-t border-slate-800/60 space-y-3">
             <h3 className="font-bold text-sm">Dynamic Shipping Zones ({shippingZones.length})</h3>
-            <form onSubmit={handleSaveShippingZone} className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
-              <input
-                type="text"
-                required
-                placeholder="Zone Code (e.g. CHITTAGONG)"
-                value={newZoneCode}
-                onChange={(e) => setNewZoneCode(e.target.value.toUpperCase())}
-                className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Zone Label"
-                value={newZoneName}
-                onChange={(e) => setNewZoneName(e.target.value)}
-                className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-              />
-              <input
-                type="number"
-                required
-                placeholder="Fee (BDT)"
-                value={newZoneFee}
-                onChange={(e) => setNewZoneFee(e.target.value)}
-                className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-              />
-              <input
-                type="text"
-                placeholder="Est. Days"
-                value={newZoneDays}
-                onChange={(e) => setNewZoneDays(e.target.value)}
-                className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-              />
-              <button type="submit" className="px-3 py-2 rounded-lg bg-indigo-600 text-white font-bold">
-                + Add / Update Zone
-              </button>
+            <form onSubmit={handleSaveShippingZone} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Zone Code *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. INSIDE_DHAKA"
+                  value={newZoneCode}
+                  onChange={(e) => setNewZoneCode(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Zone Label *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Inside Dhaka"
+                  value={newZoneName}
+                  onChange={(e) => setNewZoneName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Country Code</label>
+                <input
+                  type="text"
+                  placeholder="BGD"
+                  value={newZoneCountryCode}
+                  onChange={(e) => setNewZoneCountryCode(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Delivery Fee (৳ BDT) *</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  placeholder="70"
+                  value={newZoneFee}
+                  onChange={(e) => setNewZoneFee(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Free Shipping Min (৳ BDT)</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Optional (e.g. 2000)"
+                  value={newZoneFreeMin}
+                  onChange={(e) => setNewZoneFreeMin(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Advance Charge Rule</label>
+                <select
+                  value={newZoneAdvanceType}
+                  onChange={(e) => setNewZoneAdvanceType(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                >
+                  <option value="DELIVERY_FEE">Match Delivery Fee</option>
+                  <option value="FIXED">Fixed Amount (৳ BDT)</option>
+                  <option value="PERCENTAGE">Percentage of Order (%)</option>
+                  <option value="FULL">100% Full Advance</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">
+                  {newZoneAdvanceType === "PERCENTAGE"
+                    ? "Advance (%)"
+                    : newZoneAdvanceType === "FIXED"
+                    ? "Advance Amount (৳)"
+                    : "Advance Value"}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  disabled={newZoneAdvanceType === "DELIVERY_FEE" || newZoneAdvanceType === "FULL"}
+                  value={
+                    newZoneAdvanceType === "DELIVERY_FEE"
+                      ? newZoneFee
+                      : newZoneAdvanceType === "FULL"
+                      ? "100"
+                      : newZoneAdvanceVal
+                  }
+                  onChange={(e) => setNewZoneAdvanceVal(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Est. Delivery Time</label>
+                <input
+                  type="text"
+                  placeholder="24-48 Hours"
+                  value={newZoneDays}
+                  onChange={(e) => setNewZoneDays(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Courier Name</label>
+                <input
+                  type="text"
+                  placeholder="Steadfast & Pathao"
+                  value={newZoneCourier}
+                  onChange={(e) => setNewZoneCourier(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div className="flex items-end pb-1.5">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={newZoneActive}
+                    onChange={(e) => setNewZoneActive(e.target.checked)}
+                    className="rounded accent-indigo-500"
+                  />
+                  <span>Zone Active</span>
+                </label>
+              </div>
+              <div className="flex items-end">
+                <button type="submit" className="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer">
+                  + Add / Update Zone
+                </button>
+              </div>
             </form>
             <div className="space-y-2">
               {shippingZones.map((z) => (
-                <div key={z.id} className="flex items-center justify-between p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs">
-                  <div>
-                    <span className="font-mono font-bold text-indigo-400 mr-2">{z.code}</span>
-                    <span className="font-bold text-white">{z.name}</span>
-                    <span className="text-slate-400 ml-2">
-                      • ৳{z.deliveryFeeBdt} ({z.estimatedDays})
-                    </span>
+                <div key={z.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-indigo-400">{z.code}</span>
+                      <span className="font-bold text-white">{z.name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300">
+                        {z.countryCode || "BGD"}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${z.isActive !== false ? "bg-emerald-500/15 text-emerald-400" : "bg-slate-700 text-slate-400"}`}>
+                        {z.isActive !== false ? "Active" : "Paused"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Fee: ৳{z.deliveryFeeBdt} • Free Min:{" "}
+                      {z.freeShippingMinBdt ? `৳${z.freeShippingMinBdt}` : "None"} • Advance:{" "}
+                      {z.advanceFeeType === "PERCENTAGE"
+                        ? `${z.advanceFeeValue}%`
+                        : z.advanceFeeType === "FULL"
+                        ? "100% Full"
+                        : z.advanceFeeType === "FIXED"
+                        ? `৳${z.advanceFeeValue} Fixed`
+                        : `৳${z.deliveryFeeBdt} (Delivery Fee)`}{" "}
+                      • {z.estimatedDays}
+                    </p>
                   </div>
-                  <button onClick={() => handleDeleteShippingZone(z.id)} className="text-rose-400 hover:underline font-bold">
-                    Remove
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleEditShippingZone(z)}
+                      className="text-indigo-400 hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteShippingZone(z.id)}
+                      className="text-rose-400 hover:underline font-bold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Multi-Currency Rates Editor */}
+          <div className="pt-4 border-t border-slate-800/60 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-indigo-400" />
+                  <span>Multi-Currency Rates ({currencyRates.length})</span>
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Configure exchange rates against BDT (1 unit of currency = X BDT) for international checkout &amp; storefront display.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchShippingAndCurrencies}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0C101C] border border-[#1E2638] text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingCurrencies ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCurrencyRate} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Country Code *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="USA"
+                  value={currCountryCode}
+                  onChange={(e) => setCurrCountryCode(e.target.value.toUpperCase())}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1 lg:col-span-2">
+                <label className="block text-[10px] text-slate-400 mb-1">Country Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="United States"
+                  value={currCountryName}
+                  onChange={(e) => setCurrCountryName(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Currency *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="USD"
+                  value={currCode}
+                  onChange={(e) => setCurrCode(e.target.value.toUpperCase())}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Symbol *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="$"
+                  value={currSymbol}
+                  onChange={(e) => setCurrSymbol(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Rate (BDT) *</label>
+                <input
+                  type="number"
+                  required
+                  step="0.01"
+                  min="0.01"
+                  placeholder="120"
+                  value={currRateAgainstBdt}
+                  onChange={(e) => setCurrRateAgainstBdt(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-amber-300 font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Flag / Prefix</label>
+                <div className="flex gap-1">
+                  <input
+                    type="text"
+                    placeholder="🇺🇸"
+                    value={currFlag}
+                    onChange={(e) => setCurrFlag(e.target.value)}
+                    className="w-11 px-2 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white text-center"
+                  />
+                  <input
+                    type="text"
+                    placeholder="+1"
+                    value={currPhonePrefix}
+                    onChange={(e) => setCurrPhonePrefix(e.target.value)}
+                    className="w-full px-2 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  className="w-full px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                >
+                  Save Rate
+                </button>
+              </div>
+            </form>
+
+            {currencyRates.length === 0 ? (
+              <div className="p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs text-slate-400">
+                No custom currency rates saved in DB yet. Add BDT, USD, GBP, etc. above to override defaults.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {currencyRates.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span>{c.flag || "🌐"}</span>
+                        <span className="font-mono font-bold text-indigo-400">{c.countryCode}</span>
+                        <span className="font-bold text-white">{c.countryName}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-amber-300">
+                          {c.currencyCode} ({c.symbol})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        1 {c.currencyCode} = ৳{c.rateAgainstBdt} BDT • Prefix {c.phonePrefix}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCurrencyActive(c)}
+                        className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${
+                          c.isActive !== false
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-slate-700 text-slate-300"
+                        }`}
+                      >
+                        {c.isActive !== false ? "Active" : "Paused"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditCurrencyRate(c)}
+                        className="text-indigo-400 hover:underline font-bold cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCurrencyRate(c.id)}
+                        className="text-rose-400 hover:underline font-bold cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -445,60 +1005,153 @@ export default function AdminSettingsTab({
       {settingsTab === "coupons" && (
         <div className={`p-6 rounded-xl border space-y-5 ${isDarkMode ? "bg-[#131929] border-[#1E2638]" : "bg-white border-slate-200"}`}>
           <h3 className="font-bold text-sm">Dynamic Promo &amp; Coupon Codes ({couponsList.length})</h3>
-          <form onSubmit={handleCreateCoupon} className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
-            <input
-              type="text"
-              required
-              placeholder="Code (e.g. WELCOME10)"
-              value={newCouponCode}
-              onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
-              className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
-            />
-            <select
-              value={newCouponType}
-              onChange={(e) => setNewCouponType(e.target.value as any)}
-              className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-            >
-              <option value="PERCENTAGE">Percentage (%)</option>
-              <option value="FIXED">Fixed Amount (৳)</option>
-            </select>
-            <input
-              type="number"
-              required
-              placeholder="Value"
-              value={newCouponValue}
-              onChange={(e) => setNewCouponValue(e.target.value)}
-              className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-            />
-            <input
-              type="number"
-              placeholder="Min Order (৳)"
-              value={newCouponMinOrder}
-              onChange={(e) => setNewCouponMinOrder(e.target.value)}
-              className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
-            />
-            <button type="submit" className="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">
-              + Create Coupon
-            </button>
+          <form onSubmit={handleCreateCoupon} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Coupon Code *</label>
+              <input
+                type="text"
+                required
+                placeholder="Code (e.g. WELCOME10)"
+                value={newCouponCode}
+                onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Discount Type</label>
+              <select
+                value={newCouponType}
+                onChange={(e) => setNewCouponType(e.target.value as any)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              >
+                <option value="PERCENTAGE">Percentage (%)</option>
+                <option value="FIXED">Fixed Amount (৳)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Discount Value *</label>
+              <input
+                type="number"
+                required
+                min={1}
+                placeholder="Value"
+                value={newCouponValue}
+                onChange={(e) => setNewCouponValue(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Min Order (৳)</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={newCouponMinOrder}
+                onChange={(e) => setNewCouponMinOrder(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Max Discount Cap (৳)</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="Optional (e.g. 500)"
+                value={newCouponMaxDiscount}
+                onChange={(e) => setNewCouponMaxDiscount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Total Usage Limit</label>
+              <input
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                value={newCouponUsageLimit}
+                onChange={(e) => setNewCouponUsageLimit(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1 font-semibold">Expiry Date</label>
+              <input
+                type="date"
+                value={newCouponExpiresAt}
+                onChange={(e) => setNewCouponExpiresAt(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+            </div>
+            <div className="flex items-end gap-3">
+              <label className="flex items-center gap-1.5 pb-2 cursor-pointer text-slate-200 font-semibold shrink-0">
+                <input
+                  type="checkbox"
+                  checked={newCouponIsActive}
+                  onChange={(e) => setNewCouponIsActive(e.target.checked)}
+                  className="rounded accent-emerald-500"
+                />
+                <span>Active</span>
+              </label>
+              <button type="submit" className="flex-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+                + Create Coupon
+              </button>
+            </div>
           </form>
 
           <div className="space-y-2">
-            {couponsList.map((c) => (
-              <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs">
-                <div>
-                  <span className="font-mono font-black text-amber-300 mr-2">{c.code}</span>
-                  <span className="text-white font-bold">
-                    {c.discountType === "PERCENTAGE" ? `${c.discountValue}% OFF` : `৳${c.discountValue} OFF`}
-                  </span>
-                  <span className="text-slate-400 ml-2">
-                    • Min: ৳{c.minOrderAmount} • Used: {c.usedCount}
-                  </span>
+            {couponsList.map((c) => {
+              const isExpired = c.expiresAt && new Date(c.expiresAt) < new Date();
+              return (
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-black text-amber-300">{c.code}</span>
+                      <span className="text-white font-bold">
+                        {c.discountType === "PERCENTAGE" ? `${c.discountValue}% OFF` : `৳${c.discountValue} OFF`}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          isExpired
+                            ? "bg-rose-500/15 text-rose-400"
+                            : c.isActive !== false
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-slate-700 text-slate-300"
+                        }`}
+                      >
+                        {isExpired ? "Expired" : c.isActive !== false ? "Active" : "Paused"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Min: ৳{c.minOrderAmount}
+                      {c.maxDiscountAmount ? ` • Cap: ৳${c.maxDiscountAmount}` : ""}
+                      {" • "}Used: {c.usedCount}
+                      {c.usageLimit ? ` / ${c.usageLimit}` : " (Unlimited)"}
+                      {c.expiresAt ? ` • Expires: ${new Date(c.expiresAt).toLocaleDateString()}` : " • No Expiry"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCouponActive(c)}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
+                        c.isActive !== false
+                          ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                          : "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                      }`}
+                    >
+                      {c.isActive !== false ? "Pause" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCoupon(c.id)}
+                      className="text-rose-400 hover:underline font-bold cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
-                <button onClick={() => handleDeleteCoupon(c.id)} className="text-rose-400 hover:underline font-bold">
-                  Delete
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -556,8 +1209,19 @@ export default function AdminSettingsTab({
           </div>
 
           <div className="pt-4 border-t border-slate-800/60 space-y-3">
-            <h3 className="font-bold text-sm">Header &amp; Footer Navigation Links</h3>
-            <form onSubmit={handleSaveNavItem} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">Header &amp; Footer Navigation Links</h3>
+              {editingNavId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditNav}
+                  className="text-xs text-slate-400 hover:text-white font-bold cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+            <form onSubmit={handleSaveNavItem} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
               <select
                 value={navLocationInput}
                 onChange={(e) => setNavLocationInput(e.target.value)}
@@ -566,13 +1230,21 @@ export default function AdminSettingsTab({
                 <option value="HEADER">Header Bar</option>
                 <option value="FOOTER_COL_2">Footer Col 2 (Care)</option>
                 <option value="FOOTER_COL_3">Footer Col 3 (Company)</option>
+                <option value="MOBILE_NAV">Mobile Nav</option>
               </select>
               <input
                 type="text"
                 required
-                placeholder="Label"
+                placeholder="Label (EN)"
                 value={navLabelInput}
                 onChange={(e) => setNavLabelInput(e.target.value)}
+                className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
+              />
+              <input
+                type="text"
+                placeholder="Label (বাংলা, optional)"
+                value={navLabelBnInput}
+                onChange={(e) => setNavLabelBnInput(e.target.value)}
                 className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
               />
               <input
@@ -583,23 +1255,100 @@ export default function AdminSettingsTab({
                 onChange={(e) => setNavHrefInput(e.target.value)}
                 className="px-3 py-2 rounded-lg bg-[#0C101C] border border-[#1E2638] text-white"
               />
-              <button type="submit" className="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">
-                + Add Link
+              <div className="flex items-center gap-3 px-2">
+                <label className="flex items-center gap-1.5 cursor-pointer text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={navIsActiveInput}
+                    onChange={(e) => setNavIsActiveInput(e.target.checked)}
+                    className="rounded accent-indigo-500"
+                  />
+                  <span>Active</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={navOpenInNewTabInput}
+                    onChange={(e) => setNavOpenInNewTabInput(e.target.checked)}
+                    className="rounded accent-indigo-500"
+                  />
+                  <span>New Tab</span>
+                </label>
+              </div>
+              <button type="submit" className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+                {editingNavId ? "Save Changes" : "+ Add Link"}
               </button>
             </form>
-            <div className="space-y-1.5">
-              {navItems.map((n) => (
-                <div key={n.id} className="flex items-center justify-between p-2.5 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs">
-                  <span>
-                    <strong className="text-indigo-400 mr-2">[{n.location}]</strong>
-                    <span className="text-white font-bold">{n.label}</span>
-                    <span className="text-slate-400 ml-2">→ {n.href}</span>
-                  </span>
-                  <button onClick={() => handleDeleteNavItem(n.id)} className="text-rose-400 font-bold">
-                    Remove
-                  </button>
-                </div>
-              ))}
+
+            <div className="space-y-3">
+              {["HEADER", "FOOTER_COL_2", "FOOTER_COL_3", "MOBILE_NAV"].map((loc) => {
+                const group = navItems
+                  .filter((n) => n.location === loc)
+                  .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+                if (group.length === 0) return null;
+                return (
+                  <div key={loc} className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      {loc.replace(/_/g, " ")} ({group.length})
+                    </p>
+                    {group.map((n, idx) => (
+                      <div
+                        key={n.id}
+                        className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0C101C] border border-[#1E2638] text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-mono text-slate-500">#{idx + 1}</span>
+                          <span className="text-white font-bold">{n.label}</span>
+                          {n.labelBn && <span className="text-slate-400">({n.labelBn})</span>}
+                          <span className="text-slate-400">→ {n.href}</span>
+                          {n.isActive === false && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">Hidden</span>
+                          )}
+                          {n.openInNewTab && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-[10px] text-indigo-300">↗ New tab</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveNavItem(n, -1)}
+                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 cursor-pointer"
+                            title="Move Up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === group.length - 1}
+                            onClick={() => handleMoveNavItem(n, 1)}
+                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 cursor-pointer"
+                            title="Move Down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEditNavItem(n)}
+                            className="px-2 py-1 rounded bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteNavItem(n.id)}
+                            className="p-1 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                            title="Remove"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
