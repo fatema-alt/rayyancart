@@ -79,7 +79,7 @@ export default function Footer() {
   );
 
   return (
-    <footer className="bg-[#0C0214] border-t border-purple-900/50 mt-20 text-purple-200/80">
+    <footer className="bg-[#15071f] border-t border-purple-900/50 mt-16 text-[#c3b3cd]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
           {/* Brand & Direct Contact Info */}
@@ -88,16 +88,16 @@ export default function Footer() {
               <RayyanLogo variant="dark" size="md" showTagline={true} />
             </Link>
 
-            <p className="text-sm text-purple-200/75 leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-sm text-[#c3b3cd] leading-relaxed max-w-sm">
               {brandDescription}
             </p>
 
             <div className="space-y-2.5 pt-1 text-xs">
               <a
                 href={`tel:${hotlineRaw}`}
-                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-[#f4c64e] transition-colors w-fit"
               >
-                <PhoneCall className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
+                <PhoneCall className="w-4 h-4 text-[#f4c64e] shrink-0" strokeWidth={1.5} />
                 <span className="tabular-nums">{hotline}</span>
               </a>
 
@@ -105,27 +105,27 @@ export default function Footer() {
                 href={`https://wa.me/${whatsappClean}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-[#f4c64e] transition-colors w-fit"
               >
-                <MessageCircle className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
+                <MessageCircle className="w-4 h-4 text-[#f4c64e] shrink-0" strokeWidth={1.5} />
                 <span>{isBD ? "হোয়াটসঅ্যাপ সাপোর্ট" : "WhatsApp Support"}</span>
               </a>
 
               <a
                 href={`mailto:${email}`}
-                className="flex items-center gap-2.5 text-purple-100 hover:text-amber-300 transition-colors w-fit"
+                className="flex items-center gap-2.5 text-purple-100 hover:text-[#f4c64e] transition-colors w-fit"
               >
-                <Mail className="w-4 h-4 text-amber-400/80 shrink-0" strokeWidth={1.5} />
+                <Mail className="w-4 h-4 text-[#f4c64e] shrink-0" strokeWidth={1.5} />
                 <span>{email}</span>
               </a>
 
-              <div className="flex items-start gap-2.5 text-purple-300/75">
-                <MapPin className="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="flex items-start gap-2.5 text-[#c3b3cd]">
+                <MapPin className="w-4 h-4 text-[#f4c64e] shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>{address}</span>
               </div>
 
-              <div className="flex items-start gap-2.5 text-purple-300/75">
-                <Clock className="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="flex items-start gap-2.5 text-[#c3b3cd]">
+                <Clock className="w-4 h-4 text-[#f4c64e] shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>{hours}</span>
               </div>
             </div>
@@ -133,8 +133,8 @@ export default function Footer() {
 
           {/* Column 2: Collections */}
           <div className="lg:col-span-3 space-y-4">
-            <h4 className="text-sm font-medium text-white">
-              {isBD ? "কালেকশন ও ক্যাটাগরি" : "Collections"}
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#f4c64e]">
+              {isBD ? "কালেকশন ও ক্যাটাগরি" : "Shop"}
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
@@ -168,8 +168,8 @@ export default function Footer() {
 
           {/* Column 3: Customer Service */}
           <div className="lg:col-span-3 space-y-4">
-            <h4 className="text-sm font-medium text-white">
-              {isBD ? "কাস্টমার সার্ভিস" : "Customer Service"}
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#f4c64e]">
+              {isBD ? "কাস্টমার সার্ভিস" : "Customer Care"}
             </h4>
             <ul className="space-y-2.5 text-sm">
               {col2Items.length > 0 ? (
@@ -234,7 +234,7 @@ export default function Footer() {
 
           {/* Column 4: Company, Policies & Payment */}
           <div className="lg:col-span-2 space-y-4">
-            <h4 className="text-sm font-medium text-white">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#f4c64e]">
               {isBD ? "তথ্য ও নীতিমালা" : "Information"}
             </h4>
             <ul className="space-y-2.5 text-sm">

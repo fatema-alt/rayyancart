@@ -2714,6 +2714,9 @@ function BlockInspectorForm({
 
       {block.type === "promo" && (
         <div className="space-y-3">
+          <InspectorInput label="Section Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Section Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Section Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
           {(block.props.cards || []).map((card: any, idx: number) => {
             const updateCard = (k: string, v: string) => {
               const next = [...(block.props.cards || [])];
@@ -3324,6 +3327,7 @@ function BlockInspectorForm({
         <div className="space-y-3">
           <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
           <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
           <div className="flex items-center justify-between pt-2">
             <span className="font-semibold text-amber-300">Reviews</span>
             <button
@@ -3390,6 +3394,8 @@ function BlockInspectorForm({
         <div className="space-y-3">
           <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
           <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
+          <InspectorToggle label="Center Header" checked={block.props.centered !== false} onChange={(v) => setProp("centered", v)} />
           <div className="flex items-center justify-between pt-2">
             <span className="font-semibold text-amber-300">FAQ Items</span>
             <button
@@ -3465,6 +3471,83 @@ function BlockInspectorForm({
           </div>
           <InspectorToggle label="Show WhatsApp Button" checked={block.props.showWhatsApp !== false} onChange={(v) => setProp("showWhatsApp", v)} />
           <InspectorInput label="WhatsApp Button Text" value={block.props.whatsappText || ""} onChange={(v) => setProp("whatsappText", v)} />
+        </div>
+      )}
+
+      {block.type === "collection-highlights" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
+          <div className="grid grid-cols-2 gap-2">
+            <InspectorInput label="View All Label" value={block.props.viewAllText || ""} onChange={(v) => setProp("viewAllText", v)} />
+            <InspectorInput label="View All Link" value={block.props.viewAllLink || ""} onChange={(v) => setProp("viewAllLink", v)} />
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <span className="font-semibold text-amber-300">Highlight Cards</span>
+            <button
+              type="button"
+              onClick={() =>
+                setProp("items", [
+                  ...(block.props.items || []),
+                  {
+                    icon: "✦",
+                    title: "New collection",
+                    description: "Curated essentials for your family.",
+                    linkText: "Explore collection",
+                    linkUrl: "/#catalogue",
+                  },
+                ])
+              }
+              className="px-2 py-1 rounded bg-purple-800 text-white text-[11px] cursor-pointer"
+            >
+              + Add Card
+            </button>
+          </div>
+          {(block.props.items || []).map((item: any, idx: number) => {
+            const updateItem = (k: string, v: string) => {
+              const next = [...(block.props.items || [])];
+              next[idx] = { ...next[idx], [k]: v };
+              setProp("items", next);
+            };
+            return (
+              <div key={idx} className="p-2.5 rounded-xl bg-[#0C0616] border border-purple-500/25 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-amber-300">Card #{idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => setProp("items", (block.props.items || []).filter((_: any, i: number) => i !== idx))}
+                    className="text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <InspectorInput label="Icon / Emoji" value={item.icon || ""} onChange={(v) => updateItem("icon", v)} />
+                  <div className="col-span-2">
+                    <InspectorInput label="Title" value={item.title || ""} onChange={(v) => updateItem("title", v)} />
+                  </div>
+                </div>
+                <InspectorTextarea label="Description" value={item.description || ""} onChange={(v) => updateItem("description", v)} rows={2} />
+                <div className="grid grid-cols-2 gap-2">
+                  <InspectorInput label="Link Text" value={item.linkText || ""} onChange={(v) => updateItem("linkText", v)} />
+                  <InspectorInput label="Link URL" value={item.linkUrl || ""} onChange={(v) => updateItem("linkUrl", v)} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {block.type === "newsletter" && (
+        <div className="space-y-3">
+          <InspectorInput label="Eyebrow" value={block.props.eyebrow || ""} onChange={(v) => setProp("eyebrow", v)} />
+          <InspectorInput label="Heading" value={block.props.heading || ""} onChange={(v) => setProp("heading", v)} />
+          <InspectorTextarea label="Subtitle" value={block.props.subtitle || ""} onChange={(v) => setProp("subtitle", v)} rows={2} />
+          <div className="grid grid-cols-2 gap-2">
+            <InspectorInput label="Input Placeholder" value={block.props.placeholder || ""} onChange={(v) => setProp("placeholder", v)} />
+            <InspectorInput label="Button Text" value={block.props.buttonText || ""} onChange={(v) => setProp("buttonText", v)} />
+          </div>
         </div>
       )}
 

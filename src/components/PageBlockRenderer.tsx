@@ -33,6 +33,8 @@ import {
   Loader2,
   Minus,
   Plus,
+  Heart,
+  Mail,
 } from "lucide-react";
 
 const ICON_MAP: Record<string, any> = {
@@ -87,7 +89,7 @@ function getBackgroundProps(style?: PageBlock["style"]): {
     return { className: "bg-[#1D0332] text-white border-y border-purple-500/20" };
   }
   if (style.background === "light-soft") {
-    return { className: "bg-purple-50/80 dark:bg-[#18042B] border-y border-purple-200/60 dark:border-purple-500/20" };
+    return { className: "bg-[#fbf9fc] dark:bg-[#18042B] border-y border-[#eee8f2] dark:border-purple-500/20" };
   }
   if (style.background === "custom" && style.customBg) {
     return { className: "", inlineStyle: { backgroundColor: style.customBg } };
@@ -214,11 +216,11 @@ function HeroBlockView({
       onMouseLeave={() => setIsPaused(false)}
       className={`relative w-full ${
         isCompact
-          ? "min-h-[460px] sm:min-h-[540px]"
+          ? "min-h-[440px] sm:min-h-[470px]"
           : isPreview
-          ? "min-h-[540px]"
-          : "min-h-[84svh] lg:min-h-[calc(100svh-98px)]"
-      } flex flex-col justify-between overflow-hidden bg-[#120220] text-white`}
+          ? "min-h-[500px]"
+          : "min-h-[500px] lg:min-h-[560px]"
+      } flex flex-col justify-between overflow-hidden bg-[#1b0929] text-white`}
     >
       <div className="absolute inset-0">
         <StoreImage
@@ -233,137 +235,132 @@ function HeroBlockView({
         <div
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(90deg, rgba(18,2,32,${overlayOpacity / 100}) 0%, rgba(36,0,70,${
-              Math.max(0.25, overlayOpacity / 115)
-            }) 55%, rgba(18,2,32,0.28) 100%)`,
+            background: `linear-gradient(90deg, rgba(25,7,39,${Math.min(0.98, overlayOpacity / 100 + 0.08)}) 0%, rgba(30,9,46,${
+              Math.max(0.4, overlayOpacity / 105)
+            }) 43%, rgba(30,9,46,0.12) 100%)`,
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#120220]/90 via-transparent to-[#120220]/40" />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: "radial-gradient(ellipse at 75% 35%, rgba(154,100,176,0.27), transparent 48%)",
+          }}
+        />
       </div>
 
       <div className="relative z-10 flex-1 flex items-center">
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-          <div className="max-w-2xl space-y-5">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+          <div className="max-w-xl space-y-4">
             {eyebrowText && (
-              <div className="flex items-center gap-3">
-                <span className="w-6 h-px bg-amber-400" />
-                <span className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-px bg-[#f4c64e]" />
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#f4c64e]">
                   {eyebrowText}
                 </span>
               </div>
             )}
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] font-normal tracking-[-0.02em] leading-[1.06] text-white">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.85rem] font-medium tracking-[-0.03em] leading-[1.06] text-white">
               {headlinePrefix}{" "}
-              {headlineEmphasis && <span className="text-amber-300">{headlineEmphasis}</span>}{" "}
+              {headlineEmphasis && <span className="text-[#f4c64e]">{headlineEmphasis}</span>}{" "}
               {headlineSuffix}
             </h1>
 
             {subtitleText && (
-              <p className="text-base sm:text-lg text-purple-100/90 max-w-xl leading-relaxed font-normal">
+              <p className="text-sm sm:text-[15px] text-[#e0d6e8] max-w-md leading-[1.8] font-normal">
                 {subtitleText}
               </p>
             )}
 
-            <div className="pt-2 flex flex-wrap items-center gap-3.5">
+            <div className="pt-2 flex flex-wrap items-center gap-2.5">
               <Link
                 href={activeSlide?.ctaLink || "#catalogue"}
                 onClick={(e) => isPreview && e.preventDefault()}
-                className="h-12 px-7 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+                className="px-5 py-3 rounded-[10px] bg-[#f4c64e] hover:bg-[#ffda70] text-[#251331] font-extrabold text-xs inline-flex items-center gap-2 shadow-[0_7px_20px_rgba(244,198,78,0.18)] transition-all hover:-translate-y-0.5"
               >
                 <span>{primaryCtaText}</span>
-                <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
               </Link>
 
               {secondaryCtaText && (
                 <Link
                   href={secondaryCtaLink}
                   onClick={(e) => isPreview && e.preventDefault()}
-                  className="h-12 px-6 rounded-xl border border-purple-300/30 bg-[#240046]/50 hover:bg-[#240046]/80 text-white font-medium text-sm inline-flex items-center gap-2 backdrop-blur-xs transition-colors"
+                  className="px-5 py-3 rounded-[10px] border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs inline-flex items-center gap-2 transition-colors"
                 >
                   <span>{secondaryCtaText}</span>
                 </Link>
               )}
             </div>
+
+            <div className="pt-3 flex flex-wrap items-center gap-4 text-[11px] text-[#d9cce2]">
+              <span className="inline-flex items-center gap-1.5">
+                <b className="text-[#f4c64e]">✦</b> {isBD ? "যত্নে বাছাইকৃত" : "Thoughtfully curated"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <b className="text-[#f4c64e]">✦</b> {isBD ? "সহজ শপিং অভিজ্ঞতা" : "Convenient shopping"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <b className="text-[#f4c64e]">✦</b> {shippingNote || (isBD ? "সারা বাংলাদেশে ডেলিভারি" : "Bangladesh-wide")}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="relative z-10 border-t border-purple-500/25 bg-[#120220]/55 backdrop-blur-xs">
-        {autoplayEnabled && (
-          <div className="w-full h-[2px] bg-purple-500/20 overflow-hidden">
-            <div
-              className="h-full bg-amber-400 transition-[width] duration-75 ease-linear"
-              style={{ width: `${timerProgress}%` }}
-            />
+      {/* Bottom Slider Dots & Controls */}
+      {slides.length > 1 && (
+        <div className="relative z-10 pb-5 flex items-center justify-center gap-3">
+          {autoplayEnabled && (
+            <div className="hidden sm:block w-16 h-0.5 bg-white/20 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#f4c64e] transition-[width] duration-75 ease-linear"
+                style={{ width: `${timerProgress}%` }}
+              />
+            </div>
+          )}
+          <div className="flex items-center gap-1.5">
+            {slides.map((s: any, idx: number) => (
+              <button
+                key={s.id || idx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCurrentSlide(idx);
+                }}
+                aria-label={`Slide ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  idx === currentSlide ? "w-6 bg-[#f4c64e]" : "w-1.5 bg-white/40 hover:bg-white/70"
+                }`}
+              />
+            ))}
           </div>
-        )}
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-purple-100/90">
-            <Truck className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
-            <span>{shippingNote}</span>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-4">
-            {slides.length > 1 && (
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] font-medium tabular-nums text-purple-200/90">
-                  {String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
-                </span>
-                <div className="flex items-center gap-1">
-                  {slides.map((s: any, idx: number) => (
-                    <button
-                      key={s.id || idx}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCurrentSlide(idx);
-                      }}
-                      aria-label={`Slide ${idx + 1}`}
-                      className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
-                        idx === currentSlide ? "w-5 bg-amber-400" : "w-1.5 bg-purple-300/35 hover:bg-purple-200/60"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
-                    }}
-                    aria-label="Previous slide"
-                    className="w-6 h-6 rounded-md border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer focus:outline-none"
-                  >
-                    <ChevronLeft className="w-3 h-3" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentSlide((prev) => (prev + 1) % slides.length);
-                    }}
-                    aria-label="Next slide"
-                    className="w-6 h-6 rounded-md border border-purple-400/25 bg-[#240046]/60 hover:bg-[#240046] text-purple-100 flex items-center justify-center transition-colors cursor-pointer focus:outline-none"
-                  >
-                    <ChevronRight className="w-3 h-3" strokeWidth={1.75} />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <a
-              href="#categories"
-              onClick={(e) => isPreview && e.preventDefault()}
-              className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors"
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+              }}
+              aria-label="Previous slide"
+              className="w-6 h-6 rounded-md border border-white/20 bg-[#1b0929]/60 hover:bg-[#321348] text-white flex items-center justify-center transition-colors cursor-pointer"
             >
-              <span>{isBD ? "নিচে দেখুন" : "Explore"}</span>
-              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </a>
+              <ChevronLeft className="w-3 h-3" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentSlide((prev) => (prev + 1) % slides.length);
+              }}
+              aria-label="Next slide"
+              className="w-6 h-6 rounded-md border border-white/20 bg-[#1b0929]/60 hover:bg-[#321348] text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3 h-3" strokeWidth={2} />
+            </button>
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
@@ -418,18 +415,20 @@ function CategoriesBlockView({
   return (
     <section id="categories" className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
           <div>
             {eyebrow && (
-              <p className="text-xs font-medium text-purple-700 dark:text-amber-400">{eyebrow}</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+                {eyebrow}
+              </p>
             )}
             {title && (
-              <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-slate-900 dark:text-white mt-1">
+              <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p className="text-sm text-slate-600 dark:text-purple-200/75 mt-1.5 max-w-xl">
+              <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5 max-w-xl">
                 {subtitle}
               </p>
             )}
@@ -438,15 +437,15 @@ function CategoriesBlockView({
             <Link
               href="/category"
               onClick={(e) => isPreview && e.preventDefault()}
-              className="text-sm font-medium text-purple-800 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 inline-flex items-center gap-1.5 transition-colors shrink-0"
+              className="text-xs font-extrabold text-[#68417d] dark:text-[#f4c64e] hover:text-[#a47612] dark:hover:text-amber-200 inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap"
             >
               <span>{isBD ? "সব ক্যাটাগরি দেখুন" : "View all categories"}</span>
-              <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
             </Link>
           )}
         </div>
 
-        <div className={`grid gap-4 sm:gap-5 ${gridColsClass}`}>
+        <div className={`grid gap-4 ${gridColsClass}`}>
           {categories.map((cat) => {
             const count = categoryCounts[cat.slug.toLowerCase()] || 0;
             const catTitle = isBD && cat.nameBn ? cat.nameBn : cat.name;
@@ -455,39 +454,45 @@ function CategoriesBlockView({
                 key={cat.id || cat.slug}
                 href={`/category/${cat.slug}`}
                 onClick={(e) => isPreview && e.preventDefault()}
-                className="group bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200/80 dark:border-purple-500/20 hover:border-amber-500/60 dark:hover:border-amber-400/50 overflow-hidden transition-colors duration-200 flex flex-col"
+                className="group relative h-[185px] sm:h-[210px] rounded-2xl overflow-hidden bg-[#e9e2ee] dark:bg-[#1A032F] shadow-[0_14px_40px_rgba(37,15,52,0.09)] border border-[#eee8f2] dark:border-purple-500/20 hover:border-[#f4c64e]/70 transition-all duration-300"
               >
-                <div className="relative aspect-[4/3] bg-purple-50 dark:bg-[#140224] overflow-hidden">
-                  {cat.image ? (
-                    <StoreImage
-                      src={cat.image}
-                      alt={catTitle}
-                      fill
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                      className="object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-purple-400 text-xs">
-                      {catTitle}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 flex items-end justify-between gap-2 flex-1">
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-purple-50 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
-                      {catTitle}
-                    </h3>
-                    {block.props?.showCounts !== false && count > 0 && (
-                      <p className="text-xs text-slate-500 dark:text-purple-300/70 mt-1 tabular-nums">
-                        {isBD ? `${count}টি পণ্য` : `${count} ${count === 1 ? "item" : "items"}`}
-                      </p>
-                    )}
-                  </div>
-                  <ArrowUpRight
-                    className="w-4 h-4 text-purple-400 group-hover:text-amber-600 dark:group-hover:text-amber-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-[transform,color] shrink-0"
-                    strokeWidth={1.5}
+                {cat.image ? (
+                  <StoreImage
+                    src={cat.image}
+                    alt={catTitle}
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    className="object-cover group-hover:scale-[1.06] transition-transform duration-500 ease-out"
                   />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-[#240046] text-purple-200 text-xs">
+                    {catTitle}
+                  </div>
+                )}
+
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: "linear-gradient(0deg, rgba(23,8,34,0.88) 0%, rgba(23,8,34,0.3) 50%, transparent 75%)",
+                  }}
+                />
+
+                <div className="absolute bottom-4 left-4 right-4 z-10 text-white">
+                  <span className="inline-block bg-[#f5e9b9] text-[#5b4210] px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider mb-2">
+                    {isBD ? "কালেকশন" : "Curated"}
+                  </span>
+                  <h3 className="font-display text-lg sm:text-[22px] font-medium leading-tight text-white group-hover:text-[#f4c64e] transition-colors line-clamp-1">
+                    {catTitle}
+                  </h3>
+                  <p className="text-[11px] text-[#e9dfef] mt-1 flex items-center gap-1">
+                    {block.props?.showCounts !== false && count > 0
+                      ? isBD
+                        ? `${count}টি পণ্য দেখুন →`
+                        : `Explore ${count} ${count === 1 ? "item" : "items"} →`
+                      : isBD
+                      ? "এখনই দেখুন →"
+                      : "Explore essentials →"}
+                  </p>
                 </div>
               </Link>
             );
@@ -522,6 +527,27 @@ function CatalogBlockView({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [showAllProducts, setShowAllProducts] = useState(false);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [wishIds, setWishIds] = useState<Record<string, boolean>>({});
+
+  const toggleWish = (e: React.MouseEvent, p: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setWishIds((prev) => {
+      const nextVal = !prev[p.id];
+      if (onToast) {
+        onToast(
+          nextVal
+            ? isBD
+              ? `${p.name} উইশলিস্টে যোগ হয়েছে`
+              : `${p.name} added to wishlist`
+            : isBD
+            ? "উইশলিস্ট থেকে সরানো হয়েছে"
+            : "Removed from wishlist"
+        );
+      }
+      return { ...prev, [p.id]: nextVal };
+    });
+  };
 
   useEffect(() => {
     setSelectedCategory(block.props?.defaultCategory || "all");
@@ -633,81 +659,50 @@ function CatalogBlockView({
   return (
     <section id="catalogue" className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-purple-200/80 dark:border-purple-800/50">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
             {eyebrow && (
-              <p className="text-xs font-medium text-purple-700 dark:text-amber-400">{eyebrow}</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+                {eyebrow}
+              </p>
             )}
-            <h2 className="font-display text-2xl sm:text-4xl font-normal tracking-tight text-slate-900 dark:text-white mt-1">
+            <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-sm text-slate-600 dark:text-purple-200/75 mt-1.5 max-w-xl">{subtitle}</p>
+              <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5 max-w-xl">
+                {subtitle}
+              </p>
             )}
           </div>
 
-          {(block.props?.showSearch !== false || block.props?.showSort !== false) && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {block.props?.showSearch !== false && (
-                <div className="relative w-full sm:w-64">
-                  <input
-                    type="text"
-                    placeholder={isBD ? "পণ্য খুঁজুন" : "Search products"}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-10 pl-9 pr-8 rounded-xl bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-sm text-slate-900 dark:text-white placeholder-purple-400/70 dark:placeholder-purple-300/50 focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
-                  />
-                  <Search
-                    className="w-4 h-4 text-purple-400 dark:text-purple-300/70 absolute left-3 top-3 pointer-events-none"
-                    strokeWidth={1.5}
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 top-3 text-purple-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-                      title="Clear search"
-                    >
-                      <X className="w-4 h-4" strokeWidth={1.5} />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {block.props?.showSort !== false && (
-                <div className="h-10 flex items-center gap-2 bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 rounded-xl px-3 text-xs">
-                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-500" strokeWidth={1.5} />
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as any)}
-                    className="bg-transparent text-xs font-medium text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                  >
-                    <option value="featured" className="bg-white dark:bg-[#1A032F]">{t.category.sortFeatured}</option>
-                    <option value="newest" className="bg-white dark:bg-[#1A032F]">{isBD ? "সর্বশেষ পণ্য" : "Newest First"}</option>
-                    <option value="price-asc" className="bg-white dark:bg-[#1A032F]">{t.category.sortLowHigh}</option>
-                    <option value="price-desc" className="bg-white dark:bg-[#1A032F]">{t.category.sortHighLow}</option>
-                    <option value="rating" className="bg-white dark:bg-[#1A032F]">{isBD ? "সেরা রেটিং" : "Top Rated"}</option>
-                  </select>
-                </div>
-              )}
-            </div>
-          )}
+          <Link
+            href="/category"
+            onClick={(e) => isPreview && e.preventDefault()}
+            className="text-xs font-extrabold text-[#68417d] dark:text-[#f4c64e] hover:text-[#a47612] dark:hover:text-amber-200 inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap"
+          >
+            <span>{isBD ? "সব পণ্য দেখুন" : "Shop all products"}</span>
+            <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+          </Link>
         </div>
 
-        {(block.props?.showCategoryTabs !== false || block.props?.showStockFilter !== false) && (
-          <div className="py-5 flex items-center justify-between gap-4 flex-wrap">
+        {(block.props?.showCategoryTabs !== false ||
+          block.props?.showSort !== false ||
+          block.props?.showSearch !== false ||
+          block.props?.showStockFilter !== false) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             {block.props?.showCategoryTabs !== false && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none flex-1">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory("all");
                     setShowAllProducts(false);
                   }}
-                  className={`h-9 px-4 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     selectedCategory === "all"
-                      ? "bg-amber-400 text-slate-950 font-semibold"
-                      : "bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-purple-900 dark:text-purple-200 hover:border-amber-400/60"
+                      ? "bg-[#1b0929] text-white dark:bg-[#f4c64e] dark:text-[#1b0929] border border-[#1b0929] dark:border-[#f4c64e]"
+                      : "bg-white dark:bg-[#1A032F] border border-[#e9e1ee] dark:border-purple-500/25 text-[#675d70] dark:text-purple-200 hover:bg-[#1b0929] hover:text-white hover:border-[#1b0929] dark:hover:border-[#f4c64e]"
                   }`}
                 >
                   {t.catalog.allProducts}
@@ -718,10 +713,10 @@ function CatalogBlockView({
                     type="button"
                     key={cat.slug}
                     onClick={() => setSelectedCategory(cat.slug)}
-                    className={`h-9 px-4 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`px-3.5 py-2 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       selectedCategory === cat.slug
-                        ? "bg-amber-400 text-slate-950 font-semibold"
-                        : "bg-white dark:bg-[#1A032F] border border-purple-200 dark:border-purple-500/25 text-purple-900 dark:text-purple-200 hover:border-amber-400/60"
+                        ? "bg-[#1b0929] text-white dark:bg-[#f4c64e] dark:text-[#1b0929] border border-[#1b0929] dark:border-[#f4c64e]"
+                        : "bg-white dark:bg-[#1A032F] border border-[#e9e1ee] dark:border-purple-500/25 text-[#675d70] dark:text-purple-200 hover:bg-[#1b0929] hover:text-white hover:border-[#1b0929] dark:hover:border-[#f4c64e]"
                     }`}
                   >
                     {isBD && cat.nameBn ? cat.nameBn : cat.name}
@@ -730,21 +725,59 @@ function CatalogBlockView({
               </div>
             )}
 
-            <div className="flex items-center gap-4 text-xs text-purple-800 dark:text-purple-300 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+              {block.props?.showSearch !== false && (
+                <div className="relative w-48 sm:w-56">
+                  <input
+                    type="text"
+                    placeholder={isBD ? "পণ্য খুঁজুন" : "Search products"}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-9 pl-8 pr-7 rounded-[9px] bg-white dark:bg-[#1A032F] border border-[#e9e1ee] dark:border-purple-500/25 text-xs text-[#21152b] dark:text-white placeholder-[#746b7c] dark:placeholder-purple-300/50 focus:outline-none focus:border-[#f4c64e] transition-colors"
+                  />
+                  <Search
+                    className="w-3.5 h-3.5 text-[#746b7c] dark:text-purple-300/70 absolute left-2.5 top-2.5 pointer-events-none"
+                    strokeWidth={1.75}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2 top-2.5 text-[#746b7c] hover:text-[#21152b] dark:hover:text-white"
+                      title="Clear search"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </button>
+                  )}
+                </div>
+              )}
+
               {block.props?.showStockFilter !== false && (
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#62576a] dark:text-purple-200 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={inStockOnly}
                     onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-purple-300 dark:border-purple-500/40 accent-amber-400"
+                    className="w-3.5 h-3.5 rounded border-purple-300 accent-[#f4c64e]"
                   />
-                  <span>{isBD ? "শুধু স্টকে আছে" : "In stock only"}</span>
+                  <span>{isBD ? "শুধু স্টকে আছে" : "In stock"}</span>
                 </label>
               )}
-              <span className="tabular-nums text-purple-700/80 dark:text-purple-300/80">
-                {filteredProducts.length} {isBD ? "টি পণ্য" : filteredProducts.length === 1 ? "item" : "items"}
-              </span>
+
+              {block.props?.showSort !== false && (
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as any)}
+                  aria-label="Sort products"
+                  className="h-9 px-3 rounded-[9px] bg-white dark:bg-[#1A032F] border border-[#e9e1ee] dark:border-purple-500/25 text-[11px] font-medium text-[#62576a] dark:text-purple-100 focus:outline-none focus:border-[#f4c64e] cursor-pointer"
+                >
+                  <option value="featured">{t.category.sortFeatured}</option>
+                  <option value="newest">{isBD ? "সর্বশেষ পণ্য" : "Newest First"}</option>
+                  <option value="price-asc">{t.category.sortLowHigh}</option>
+                  <option value="price-desc">{t.category.sortHighLow}</option>
+                  <option value="rating">{isBD ? "সেরা রেটিং" : "Top Rated"}</option>
+                </select>
+              )}
             </div>
           </div>
         )}
@@ -810,63 +843,87 @@ function CatalogBlockView({
                   (p.category || "").replace(/-/g, " ");
                 const isJustAdded = addedProductId === p.id;
 
+                const isWished = Boolean(wishIds[p.id]);
+
                 return (
-                  <Link
+                  <article
                     key={p.id}
-                    href={`/product/${p.slug}`}
-                    onClick={(e) => isPreview && e.preventDefault()}
-                    className="group bg-white dark:bg-[#1A032F] rounded-2xl border border-purple-200/80 dark:border-purple-500/20 hover:border-amber-500/60 dark:hover:border-amber-400/50 overflow-hidden transition-colors duration-200 flex flex-col"
+                    className="group relative bg-white dark:bg-[#1A032F] rounded-[15px] border border-[#eee8f2] dark:border-purple-500/20 hover:border-[#e3d6eb] dark:hover:border-[#f4c64e]/50 hover:-translate-y-1 hover:shadow-[0_14px_40px_rgba(37,15,52,0.09)] overflow-hidden transition-all duration-250 flex flex-col"
                   >
-                    <div className="relative aspect-[4/5] bg-purple-50/70 dark:bg-[#140224] overflow-hidden">
+                    <Link
+                      href={`/product/${p.slug}`}
+                      onClick={(e) => isPreview && e.preventDefault()}
+                      className="relative h-[200px] sm:h-[220px] bg-[#f7f4f8] dark:bg-[#140224] overflow-hidden block"
+                    >
                       <StoreImage
                         src={image}
                         alt={p.name}
                         fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                        className="object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                        className="object-cover group-hover:scale-[1.05] transition-transform duration-400 ease-out"
                       />
 
                       {block.props?.showDiscountBadge !== false && discountPct > 0 && !isOutOfStock && (
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#240046]/90 text-amber-300 border border-amber-400/30 text-[11px] font-medium tabular-nums">
-                          -{discountPct}%
+                        <span className="absolute top-3 left-3 px-2 py-1 rounded-[6px] bg-[#8b315e] text-white text-[9px] font-extrabold uppercase tracking-wide tabular-nums">
+                          {discountPct}% OFF
                         </span>
                       )}
 
                       {isOutOfStock && (
-                        <div className="absolute inset-0 bg-[#120220]/65 backdrop-blur-[1px] flex items-center justify-center">
-                          <span className="px-3 py-1.5 rounded-md bg-white/90 text-slate-900 text-xs font-medium">
+                        <div className="absolute inset-0 bg-[#1b0929]/65 backdrop-blur-[1px] flex items-center justify-center">
+                          <span className="px-3 py-1.5 rounded-md bg-white/95 text-[#1b0929] text-xs font-bold">
                             {isBD ? "স্টক শেষ" : "Sold Out"}
                           </span>
                         </div>
                       )}
-                    </div>
+                    </Link>
 
-                    <div className="p-4 flex flex-col flex-1">
-                      <div className="flex items-center justify-between gap-2 text-xs text-purple-700/75 dark:text-purple-300/75">
-                        <span className="truncate capitalize">{categoryLabel}</span>
-                        {reviewCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 tabular-nums text-slate-700 dark:text-amber-300 shrink-0">
-                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                            <span>{ratingAvg.toFixed(1)}</span>
-                          </span>
-                        ) : block.props?.showStockBadge !== false && !isOutOfStock && p.stock <= 10 ? (
-                          <span className="text-[11px] text-amber-600 dark:text-amber-300 shrink-0 tabular-nums">
-                            {isBD ? `মাত্র ${p.stock}টি` : `${p.stock} left`}
-                          </span>
-                        ) : null}
+                    <button
+                      type="button"
+                      onClick={(e) => toggleWish(e, p)}
+                      aria-label={`Add ${p.name} to wishlist`}
+                      className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white dark:bg-[#240046] shadow-[0_3px_12px_rgba(27,9,41,0.12)] flex items-center justify-center transition-colors cursor-pointer z-10 ${
+                        isWished ? "text-[#d84d77]" : "text-[#6f6278] dark:text-purple-200 hover:text-[#d84d77]"
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isWished ? "fill-[#d84d77]" : ""}`} strokeWidth={1.75} />
+                    </button>
+
+                    <div className="p-3.5 flex flex-col flex-1">
+                      <div className="text-[9px] font-extrabold uppercase tracking-[0.08em] text-[#967da3] dark:text-purple-300/80 truncate">
+                        {categoryLabel}
                       </div>
 
-                      <h3 className="mt-1.5 text-sm font-medium text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
+                      <Link
+                        href={`/product/${p.slug}`}
+                        onClick={(e) => isPreview && e.preventDefault()}
+                        className="mt-1.5 text-xs font-bold text-[#21152b] dark:text-white group-hover:text-[#68417d] dark:group-hover:text-[#f4c64e] transition-colors line-clamp-2 leading-[1.45] min-h-[34px]"
+                      >
                         {isBD ? p.name : p.nameBn || p.name}
-                      </h3>
+                      </Link>
 
-                      <div className="mt-auto pt-4 flex items-center justify-between gap-2">
-                        <div className="flex items-baseline gap-2 flex-wrap min-w-0 tabular-nums">
-                          <span className="text-base font-semibold text-slate-900 dark:text-amber-300 leading-none">
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-[#9a8d9f] dark:text-purple-300/75">
+                        <span className="text-[#d59c18] tracking-wider">★★★★★</span>
+                        {reviewCount > 0 ? (
+                          <span className="tabular-nums">
+                            {ratingAvg.toFixed(1)} ({reviewCount})
+                          </span>
+                        ) : block.props?.showStockBadge !== false && !isOutOfStock && p.stock <= 10 ? (
+                          <span className="text-amber-600 dark:text-amber-300 tabular-nums">
+                            {isBD ? `মাত্র ${p.stock}টি` : `${p.stock} left`}
+                          </span>
+                        ) : (
+                          <span>{isBD ? "ভেরিফাইড" : "Verified"}</span>
+                        )}
+                      </div>
+
+                      <div className="mt-auto pt-2.5">
+                        <div className="flex items-baseline gap-2 mb-3 tabular-nums">
+                          <span className="text-base font-extrabold text-[#21152b] dark:text-[#f4c64e] leading-none">
                             {format(p.price)}
                           </span>
                           {p.compareAtPrice && p.compareAtPrice > p.price && (
-                            <span className="text-xs text-slate-400 dark:text-purple-400/60 line-through leading-none">
+                            <span className="text-[10px] text-[#a69eaa] dark:text-purple-400/60 line-through leading-none">
                               {format(p.compareAtPrice)}
                             </span>
                           )}
@@ -876,29 +933,26 @@ function CatalogBlockView({
                           type="button"
                           onClick={(e) => handleQuickAdd(e, p)}
                           disabled={isOutOfStock}
-                          className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] ${
+                          className={`w-full py-2.5 px-3 rounded-[8px] text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] ${
                             isJustAdded
-                              ? "bg-emerald-600 text-white"
-                              : "bg-purple-100 hover:bg-[#240046] text-[#240046] hover:text-amber-300 dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
+                              ? "bg-[#26734e] text-white"
+                              : "bg-[#f5c84e] hover:bg-[#ffdc75] text-[#28172e]"
                           }`}
                         >
                           {isJustAdded ? (
                             <>
-                              <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                              <span className="hidden sm:inline">{isBD ? "যুক্ত" : "Added"}</span>
+                              <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                              <span>{isBD ? "কার্টে যুক্ত হয়েছে" : "Added to cart"}</span>
                             </>
                           ) : (
                             <>
-                              <ShoppingBag className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                              <span className="hidden sm:inline">
-                                {isOutOfStock ? (isBD ? "স্টক নেই" : "Sold Out") : isBD ? "ব্যাগে নিন" : "Add"}
-                              </span>
+                              <span>{isOutOfStock ? (isBD ? "স্টক নেই" : "Sold Out") : isBD ? "＋ কার্টে যোগ করুন" : "＋ Add to cart"}</span>
                             </>
                           )}
                         </button>
                       </div>
                     </div>
-                  </Link>
+                  </article>
                 );
               })}
             </div>
@@ -1309,50 +1363,131 @@ function FaqBlockView({ block }: { block: PageBlock }) {
     : [];
   const bg = getBackgroundProps(block.style);
   const pad = getPaddingClass(block.style?.paddingY, "py-14 sm:py-16");
+  const centered = block.props?.centered !== false;
 
   return (
     <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-8">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className={`mb-8 ${centered ? "text-center" : ""}`}>
           {block.props?.eyebrow && (
-            <p className="text-xs font-medium text-purple-700 dark:text-amber-400">{block.props.eyebrow}</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+              {block.props.eyebrow}
+            </p>
           )}
           {block.props?.heading && (
-            <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white mt-1">
+            <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
               {block.props.heading}
             </h2>
           )}
+          {block.props?.subtitle && (
+            <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5">
+              {block.props.subtitle}
+            </p>
+          )}
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {items.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
               <div
                 key={idx}
-                className="rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 overflow-hidden"
+                className="rounded-xl bg-white dark:bg-[#1A032F] border border-[#eae2ef] dark:border-purple-500/20 overflow-hidden"
               >
                 <button
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-sm font-medium text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-xs sm:text-[13px] font-bold text-[#21152b] dark:text-white hover:text-[#68417d] dark:hover:text-[#f4c64e] transition-colors cursor-pointer"
                 >
                   <span>{item.question}</span>
-                  <ChevronDown
-                    className={`w-4 h-4 shrink-0 text-amber-500 transition-transform duration-200 ${
-                      isOpen ? "rotate-180" : ""
+                  <span
+                    className={`text-lg leading-none text-[#815d94] dark:text-[#f4c64e] transition-transform duration-200 shrink-0 ${
+                      isOpen ? "rotate-45" : ""
                     }`}
-                    strokeWidth={1.5}
-                  />
+                  >
+                    ＋
+                  </span>
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-4 text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed border-t border-purple-100 dark:border-purple-500/15 pt-3">
+                  <div className="px-5 pb-4 text-xs text-[#746b7c] dark:text-purple-200/80 leading-[1.8]">
                     {item.answer}
                   </div>
                 )}
               </div>
             );
           })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function NewsletterBlockView({
+  block,
+  isPreview,
+  onToast,
+}: {
+  block: PageBlock;
+  isPreview?: boolean;
+  onToast?: (msg: string) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const bg = getBackgroundProps(block.style);
+  const pad = getPaddingClass(block.style?.paddingY, "py-14 sm:py-16");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isPreview) return;
+    if (!email.trim()) return;
+    setEmail("");
+    if (onToast) {
+      onToast("Thanks for subscribing! We'll keep you in the loop.");
+    }
+  };
+
+  return (
+    <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div
+          className="rounded-[19px] p-7 sm:p-10 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-purple-500/25 shadow-[0_14px_40px_rgba(37,15,52,0.14)]"
+          style={{ background: "linear-gradient(110deg, #29103d, #481c60)" }}
+        >
+          <div className="space-y-1.5 max-w-xl">
+            {block.props?.eyebrow && (
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#f4c64e]">
+                {block.props.eyebrow}
+              </p>
+            )}
+            {block.props?.heading && (
+              <h2 className="font-display text-2xl sm:text-[29px] font-medium tracking-[-0.02em] text-white">
+                {block.props.heading}
+              </h2>
+            )}
+            {block.props?.subtitle && (
+              <p className="text-xs sm:text-sm text-[#d6c5df] leading-relaxed">
+                {block.props.subtitle}
+              </p>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto lg:min-w-[380px]">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={block.props?.placeholder || "Your email address"}
+              aria-label="Email address"
+              className="flex-1 min-w-0 h-11 px-4 rounded-[9px] bg-white/10 border border-white/25 text-xs text-white placeholder-[#c8b8d1] focus:outline-none focus:border-[#f4c64e]"
+            />
+            <button
+              type="submit"
+              className="h-11 px-5 rounded-[10px] bg-[#f4c64e] hover:bg-[#ffda70] text-[#251331] font-extrabold text-xs inline-flex items-center justify-center gap-2 transition-all shrink-0 cursor-pointer"
+            >
+              <span>{block.props?.buttonText || "Subscribe"}</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+            </button>
+          </form>
         </div>
       </div>
     </section>
@@ -1483,23 +1618,26 @@ export default function PageBlockRenderer({
       const pillars: any[] = Array.isArray(block.props?.pillars) ? block.props.pillars : [];
       const cols = Number(block.props?.columns) === 2 ? "lg:grid-cols-2" : "lg:grid-cols-4";
       return (
-        <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+        <section
+          className={`bg-white dark:bg-[#160426] border-b border-[#eee8f2] dark:border-purple-500/20 ${
+            block.style?.paddingY && block.style.paddingY !== "none" ? pad : "py-5 sm:py-6"
+          }`}
+          style={bg.inlineStyle}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div
-              className={`rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 p-6 sm:p-8 grid grid-cols-2 ${cols} gap-6 sm:gap-8`}
-            >
+            <div className={`grid grid-cols-2 ${cols} gap-4 sm:gap-0 lg:divide-x divide-[#eee8f2] dark:divide-purple-500/20`}>
               {pillars.map((pillar, idx) => {
                 const IconComp = ICON_MAP[pillar.icon] || ShieldCheck;
                 return (
-                  <div key={pillar.id || idx} className="flex flex-col items-start gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-[#240046] border border-purple-200/80 dark:border-purple-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                      <IconComp className="w-5 h-5" strokeWidth={1.5} />
+                  <div key={pillar.id || idx} className="flex items-center gap-3 sm:px-4 first:pl-0 last:pr-0">
+                    <div className="w-10 h-10 sm:w-[42px] sm:h-[42px] rounded-[13px] bg-[#f8f2fc] dark:bg-[#240046] border border-[#eee8f2] dark:border-purple-500/25 flex items-center justify-center text-[#48205f] dark:text-[#f4c64e] shrink-0">
+                      <IconComp className="w-5 h-5" strokeWidth={1.75} />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-medium text-slate-900 dark:text-white">
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-bold text-[#21152b] dark:text-white leading-tight">
                         {pillar.title}
                       </h4>
-                      <p className="text-xs text-slate-600 dark:text-purple-200/75 mt-1 leading-relaxed">
+                      <p className="text-[10px] sm:text-[11px] text-[#746b7c] dark:text-purple-200/75 mt-0.5 leading-snug line-clamp-2">
                         {pillar.subtitle}
                       </p>
                     </div>
@@ -1515,48 +1653,77 @@ export default function PageBlockRenderer({
     case "promo": {
       const cards: any[] = Array.isArray(block.props?.cards) ? block.props.cards : [];
       return (
-        <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+        <section id="collections" className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {(block.props?.eyebrow || block.props?.heading) && (
+              <div className="mb-7">
+                {block.props?.eyebrow && (
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+                    {block.props.eyebrow}
+                  </p>
+                )}
+                {block.props?.heading && (
+                  <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
+                    {block.props.heading}
+                  </h2>
+                )}
+                {block.props?.subtitle && (
+                  <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5 max-w-xl">
+                    {block.props.subtitle}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               {cards.map((card, idx) => (
-                <Link
+                <article
                   key={idx}
-                  href={card.link || "/#catalogue"}
-                  onClick={(e) => isPreview && e.preventDefault()}
-                  className="group rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/25 hover:border-amber-500/60 dark:hover:border-amber-400/50 flex items-center justify-between gap-6 transition-colors"
+                  className="group relative rounded-[18px] overflow-hidden min-h-[235px] bg-[#281039] text-white flex items-center shadow-[0_14px_40px_rgba(37,15,52,0.12)] border border-purple-500/20"
                 >
-                  <div className="space-y-2.5 flex-1 min-w-0">
-                    {card.badge && (
-                      <span className="text-xs font-medium text-amber-600 dark:text-amber-300">
-                        {card.badge}
-                      </span>
-                    )}
-                    <h3 className="font-display text-xl sm:text-2xl font-normal text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
-                      {card.title}
-                    </h3>
-                    {card.subtitle && (
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-purple-200/75 line-clamp-2 leading-relaxed">
-                        {card.subtitle}
-                      </p>
-                    )}
-                    {card.btnText && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-800 dark:text-amber-300 pt-1">
-                        <span>{card.btnText}</span>
-                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" strokeWidth={1.5} />
-                      </span>
-                    )}
-                  </div>
                   {card.img && (
                     <StoreImage
                       src={card.img}
                       alt={card.title || "Promo"}
-                      width={120}
-                      height={120}
-                      sizes="120px"
-                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border border-purple-200/70 dark:border-purple-500/25 shrink-0"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                      className="object-cover opacity-60 group-hover:scale-[1.04] transition-transform duration-500"
                     />
                   )}
-                </Link>
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: "linear-gradient(90deg, #1c092b 0%, rgba(28,9,43,0.88) 44%, rgba(28,9,43,0.15) 100%)",
+                    }}
+                  />
+                  <div className="relative z-10 p-7 sm:p-8 max-w-sm space-y-2.5">
+                    {card.badge && (
+                      <small className="block text-[10px] font-extrabold uppercase tracking-[0.13em] text-[#f4c64e]">
+                        {card.badge}
+                      </small>
+                    )}
+                    <h3 className="font-display text-2xl sm:text-[27px] font-medium leading-[1.15] text-white">
+                      {card.title}
+                    </h3>
+                    {card.subtitle && (
+                      <p className="text-xs text-[#e1d6e8] leading-[1.7] line-clamp-2">
+                        {card.subtitle}
+                      </p>
+                    )}
+                    {card.btnText && (
+                      <div className="pt-1.5">
+                        <Link
+                          href={card.link || "/#catalogue"}
+                          onClick={(e) => isPreview && e.preventDefault()}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#f4c64e] hover:bg-[#ffda70] text-[#251331] font-extrabold text-xs transition-all"
+                        >
+                          <span>{card.btnText}</span>
+                          <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </article>
               ))}
             </div>
           </div>
@@ -2168,46 +2335,66 @@ export default function PageBlockRenderer({
     case "testimonials": {
       const items: Array<{ quote: string; author: string; location?: string; rating?: number }> =
         Array.isArray(block.props?.items) ? block.props.items : [];
+      const getInitials = (name: string) =>
+        (name || "RC")
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() || "")
+          .join("") || "RC";
+
       return (
         <section className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="mb-8">
+            <div className="mb-7">
               {block.props?.eyebrow && (
-                <p className="text-xs font-medium text-purple-700 dark:text-amber-400">{block.props.eyebrow}</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+                  {block.props.eyebrow}
+                </p>
               )}
               {block.props?.heading && (
-                <h2 className="font-display text-2xl sm:text-4xl font-normal text-slate-900 dark:text-white mt-1">
+                <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
                   {block.props.heading}
                 </h2>
               )}
+              {block.props?.subtitle && (
+                <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5 max-w-xl">
+                  {block.props.subtitle}
+                </p>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
               {items.map((item, idx) => (
-                <div
+                <article
                   key={idx}
-                  className="rounded-2xl bg-white dark:bg-[#1A032F] border border-purple-200/80 dark:border-purple-500/20 p-6 flex flex-col justify-between gap-5"
+                  className="rounded-[15px] bg-white dark:bg-[#1A032F] border border-[#eee8f2] dark:border-purple-500/20 p-5 sm:p-6 flex flex-col justify-between gap-4"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-1 text-amber-400">
-                      {Array.from({ length: Math.min(5, Math.max(1, Number(item.rating) || 5)) }).map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                      ))}
+                  <div>
+                    <div className="text-[#e3ad28] tracking-[2px] text-xs">
+                      {"★".repeat(Math.min(5, Math.max(1, Number(item.rating) || 5)))}
                     </div>
-                    <p className="text-sm text-slate-700 dark:text-purple-100/90 leading-relaxed">
+                    <blockquote className="mt-3 font-display text-base leading-[1.55] text-[#3b2c45] dark:text-purple-100/90">
                       &ldquo;{item.quote}&rdquo;
-                    </p>
+                    </blockquote>
                   </div>
 
-                  <div className="pt-3 border-t border-purple-100 dark:border-purple-500/15">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{item.author}</p>
-                    {item.location && (
-                      <p className="text-[11px] text-purple-600/80 dark:text-purple-300/75 mt-0.5">
-                        {item.location}
-                      </p>
-                    )}
+                  <div className="flex items-center gap-2.5 pt-2">
+                    <div className="w-[34px] h-[34px] rounded-full bg-[#efe5f4] dark:bg-[#240046] text-[#5a3a6b] dark:text-[#f4c64e] flex items-center justify-center font-extrabold text-[11px] shrink-0">
+                      {getInitials(item.author)}
+                    </div>
+                    <div className="min-w-0">
+                      <strong className="block text-[11px] font-bold text-[#21152b] dark:text-white truncate">
+                        {item.author}
+                      </strong>
+                      {item.location && (
+                        <small className="block text-[10px] text-[#746b7c] dark:text-purple-300/75 truncate">
+                          {item.location}
+                        </small>
+                      )}
+                    </div>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           </div>
@@ -2268,6 +2455,84 @@ export default function PageBlockRenderer({
           </div>
         </section>
       );
+
+    case "collection-highlights": {
+      const items: Array<{
+        icon?: string;
+        title: string;
+        description?: string;
+        linkText?: string;
+        linkUrl?: string;
+      }> = Array.isArray(block.props?.items) ? block.props.items : [];
+      return (
+        <section id="new-arrivals" className={`${bg.className} ${pad}`} style={bg.inlineStyle}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+              <div>
+                {block.props?.eyebrow && (
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#a17a24] dark:text-[#f4c64e]">
+                    {block.props.eyebrow}
+                  </p>
+                )}
+                {block.props?.heading && (
+                  <h2 className="font-display text-3xl sm:text-[34px] font-medium tracking-[-0.03em] text-[#21152b] dark:text-white mt-1.5 leading-tight">
+                    {block.props.heading}
+                  </h2>
+                )}
+                {block.props?.subtitle && (
+                  <p className="text-xs sm:text-sm text-[#746b7c] dark:text-purple-200/75 mt-1.5 max-w-xl">
+                    {block.props.subtitle}
+                  </p>
+                )}
+              </div>
+              {block.props?.viewAllText && (
+                <Link
+                  href={block.props?.viewAllLink || "/#catalogue"}
+                  onClick={(e) => isPreview && e.preventDefault()}
+                  className="text-xs font-extrabold text-[#68417d] dark:text-[#f4c64e] hover:text-[#a47612] dark:hover:text-amber-200 inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap"
+                >
+                  <span>{block.props.viewAllText}</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+                </Link>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+              {items.map((item, idx) => (
+                <article
+                  key={idx}
+                  className="rounded-[15px] bg-white dark:bg-[#1A032F] border border-[#eee8f2] dark:border-purple-500/20 hover:border-[#e3d6eb] dark:hover:border-[#f4c64e]/40 p-5 flex items-center gap-4 transition-colors"
+                >
+                  <div className="w-[58px] h-[58px] rounded-[15px] bg-[#f6effa] dark:bg-[#240046] border border-[#eee8f2] dark:border-purple-500/25 flex items-center justify-center text-2xl shrink-0">
+                    {item.icon || "✦"}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-lg font-medium text-[#21152b] dark:text-white leading-snug">
+                      {item.title}
+                    </h3>
+                    {item.description && (
+                      <p className="text-[11px] text-[#746b7c] dark:text-purple-200/75 mt-1 leading-relaxed line-clamp-2">
+                        {item.description}
+                      </p>
+                    )}
+                    <Link
+                      href={item.linkUrl || "/#catalogue"}
+                      onClick={(e) => isPreview && e.preventDefault()}
+                      className="inline-block mt-2 text-[11px] font-extrabold text-[#704887] dark:text-[#f4c64e] hover:text-[#a47612] dark:hover:text-amber-200 transition-colors"
+                    >
+                      {item.linkText || "Explore collection"} →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case "newsletter":
+      return <NewsletterBlockView block={block} isPreview={isPreview} onToast={onToast} />;
 
     case "spacer": {
       const h = Math.min(160, Math.max(8, Number(block.props?.height) || 48));

@@ -123,28 +123,28 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 select-none shadow-md">
+      <header className="sticky top-0 z-40 select-none shadow-[0_8px_24px_rgba(18,5,30,0.18)]">
         {/* Slim Announcement Bar */}
         {themeConfig.announcement?.enabled && !announcementDismissed && (
-          <div className="bg-[#140224] text-amber-200 border-b border-purple-700/35 text-xs py-2 px-4">
+          <div className="bg-[#12051e] text-[#f8e7ae] border-b border-white/10 text-[11px] py-2 px-4 tracking-wide">
             <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
               <div className="w-5 hidden sm:block" />
-              <div className="flex-1 text-center font-normal text-xs truncate flex items-center justify-center gap-2">
+              <div className="flex-1 text-center font-normal truncate flex items-center justify-center gap-2">
                 {themeConfig.announcement.link && themeConfig.announcement.link !== "#" ? (
                   <Link
                     href={themeConfig.announcement.link}
-                    className="hover:text-amber-200 transition-colors inline-flex items-center gap-1.5 truncate text-amber-300"
+                    className="hover:text-[#f4c64e] transition-colors inline-flex items-center gap-1.5 truncate text-[#f8e7ae]"
                   >
                     <span className="truncate">{announcementText}</span>
-                    <ArrowRight className="w-3.5 h-3.5 shrink-0 text-amber-400" strokeWidth={1.5} />
+                    <ArrowRight className="w-3 h-3 shrink-0 text-[#f4c64e]" strokeWidth={1.75} />
                   </Link>
                 ) : (
-                  <span className="truncate text-amber-300">{announcementText}</span>
+                  <span className="truncate text-[#f8e7ae]">{announcementText}</span>
                 )}
               </div>
               <button
                 onClick={() => setAnnouncementDismissed(true)}
-                className="text-purple-300 hover:text-white p-0.5 rounded transition-colors cursor-pointer shrink-0"
+                className="text-purple-300/80 hover:text-white p-0.5 rounded transition-colors cursor-pointer shrink-0"
                 aria-label="Dismiss announcement"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -153,13 +153,13 @@ export default function Navbar() {
           </div>
         )}
 
-        {/* Standard Single-Row Royal Purple & Gold Navbar */}
+        {/* Royal Purple & Gold Header */}
         <div
-          className="bg-[#240046]/95 backdrop-blur-md border-b border-purple-700/40 text-white relative"
-          style={{ backgroundColor: themeConfig.global.primaryColor || "#240046" }}
+          className="bg-[#1b0929] text-white relative"
+          style={{ backgroundColor: themeConfig.global.primaryColor || "#1b0929" }}
           ref={searchPanelRef}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[70px] flex items-center justify-between gap-4 sm:gap-6">
             {/* Left: Mobile Menu + Brand Logo */}
             <div className="flex items-center gap-2.5 shrink-0">
               <button
@@ -167,48 +167,252 @@ export default function Navbar() {
                 className="p-1.5 -ml-1.5 text-purple-200 hover:text-white md:hidden rounded-lg focus:outline-none transition-colors"
                 aria-label="Open menu"
               >
-                <Menu className="w-5 h-5" strokeWidth={1.5} />
+                <Menu className="w-5 h-5" strokeWidth={1.75} />
               </button>
 
               <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-                <div className="w-8 h-8 rounded-lg bg-white text-[#240046] p-1.5 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[11px] bg-[#f4c64e] text-[#1b0929] p-1.5 flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(244,198,78,0.28)]">
                   <RayyanCartIcon
-                    className="w-full h-full text-[#240046]"
-                    sparkleColor={themeConfig.global.accentColor || "#F59E0B"}
-                    wheelColor="#240046"
-                    wheelBorder={themeConfig.global.accentColor || "#F59E0B"}
+                    className="w-full h-full text-[#1b0929]"
+                    sparkleColor="#1b0929"
+                    wheelColor="#1b0929"
+                    wheelBorder="#f4c64e"
                   />
                 </div>
-                <span className="text-base sm:text-lg font-semibold tracking-tight text-white leading-none whitespace-nowrap">
+                <span className="text-lg sm:text-[21px] font-extrabold tracking-[-0.03em] text-white leading-none whitespace-nowrap">
                   {brandBase}
-                  {brandAccent && <span className="text-amber-400">{brandAccent}</span>}
+                  {brandAccent && <span className="text-[#f4c64e]">{brandAccent}</span>}
                 </span>
               </Link>
             </div>
 
-            {/* Center: Standard Navigation Links (Zero Overlap) */}
-            <nav
-              className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium shrink-0"
-              aria-label="Main navigation"
-            >
+            {/* Center: Inline Search Bar (Desktop) */}
+            <div className="hidden md:block flex-1 max-w-[540px] relative">
+              <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+                <input
+                  type="search"
+                  placeholder={t.navbar.searchPlaceholder || "Search for toys, books, essentials..."}
+                  value={searchVal}
+                  onChange={(e) => {
+                    setSearchVal(e.target.value);
+                    if (!searchBarOpen) setSearchBarOpen(true);
+                  }}
+                  onFocus={() => setSearchBarOpen(true)}
+                  className="w-full h-[42px] pl-4 pr-11 rounded-[11px] bg-white/10 border border-white/20 text-[13px] text-white placeholder-[#c6b5d0] focus:outline-none focus:border-[#f4c64e] focus:bg-white/15 transition-colors"
+                />
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="absolute right-1.5 top-1.5 w-[30px] h-[30px] rounded-[8px] bg-[#f4c64e] hover:bg-[#ffda70] text-[#1b0929] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  {isSearching ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Search className="w-3.5 h-3.5" strokeWidth={2.25} />
+                  )}
+                </button>
+              </form>
+
+              {searchBarOpen && searchVal.trim().length >= 2 && (
+                <div className="absolute left-0 right-0 top-full mt-2 bg-[#140224] border border-purple-500/35 rounded-xl shadow-2xl overflow-hidden z-50">
+                  {isSearching ? (
+                    <div className="p-4 text-center text-xs text-purple-200 flex items-center justify-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#f4c64e]" />
+                      <span>Searching catalog...</span>
+                    </div>
+                  ) : searchResults.length > 0 ? (
+                    <div>
+                      <div className="px-4 py-2 text-xs font-medium text-purple-300 border-b border-purple-800/50">
+                        {searchResults.length} products found
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-purple-900/40">
+                        {searchResults.map((item) => {
+                          let img = "/placeholder-product.svg";
+                          try {
+                            const parsed = JSON.parse(item.images);
+                            if (Array.isArray(parsed) && parsed[0]) img = parsed[0];
+                          } catch {}
+                          return (
+                            <Link
+                              key={item.id}
+                              href={`/product/${item.slug}`}
+                              onClick={() => setSearchBarOpen(false)}
+                              className="flex items-center gap-3 px-4 py-2.5 hover:bg-purple-900/50 transition-colors"
+                            >
+                              <div className="w-10 h-10 rounded-lg overflow-hidden bg-purple-950 border border-purple-500/30 shrink-0">
+                                <StoreImage
+                                  src={img}
+                                  alt={item.name}
+                                  width={40}
+                                  height={40}
+                                  sizes="40px"
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-white truncate">{item.name}</p>
+                                <span className="text-[11px] text-purple-300/80 capitalize">
+                                  {item.category?.replace(/-/g, " ")}
+                                </span>
+                              </div>
+                              <span className="text-xs font-semibold tabular-nums text-[#f4c64e] shrink-0">
+                                {format ? format(item.price) : `৳${item.price}`}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                      <button
+                        onClick={() => handleSearchSubmit()}
+                        className="w-full p-2.5 text-center text-xs font-semibold text-[#f4c64e] hover:bg-purple-900/60 border-t border-purple-800/50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <span>View all results for &ldquo;{searchVal}&rdquo;</span>
+                        <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="p-5 text-center text-xs text-purple-300 space-y-1">
+                      <p className="font-medium text-white">No products found</p>
+                      <p>Try searching with a different keyword</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right: Mobile Search + Utilities + Account + Golden Cart */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Mobile Search Toggle */}
+              <button
+                type="button"
+                onClick={() => setSearchBarOpen(!searchBarOpen)}
+                className={`md:hidden h-9 w-9 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer ${
+                  searchBarOpen
+                    ? "bg-[#f4c64e] text-[#1b0929] border-[#f4c64e]"
+                    : "bg-white/10 hover:bg-white/15 border-white/20 text-white"
+                }`}
+                aria-label="Search products"
+              >
+                <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              </button>
+
+              {/* Language Switcher */}
+              <button
+                onClick={() => setLocale(locale === "bn" ? "en" : "bn")}
+                className="hidden sm:inline-flex h-9 px-2.5 rounded-lg items-center gap-1 bg-white/10 hover:bg-white/15 border border-white/15 text-white transition-colors text-xs font-medium cursor-pointer"
+                title="Switch Language (বাংলা / English)"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#f4c64e]" strokeWidth={1.5} />
+                <span>{locale === "bn" ? "EN" : "বাং"}</span>
+              </button>
+
+              {/* Country / Currency Selector */}
+              <div className="relative hidden sm:block" ref={countryDropdownRef}>
+                <button
+                  onClick={() => setCountryDropdownOpen(!countryDropdownOpen)}
+                  className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1 bg-white/10 hover:bg-white/15 border border-white/15 text-white transition-colors text-xs font-medium cursor-pointer"
+                  title="Select Destination & Currency"
+                >
+                  <span>{countryConfig?.code || "BGD"}</span>
+                  <span className="text-[#f4c64e]">{countryConfig?.symbol || "৳"}</span>
+                  <ChevronDown className="w-3 h-3 text-purple-200" strokeWidth={1.5} />
+                </button>
+
+                {countryDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-60 bg-[#18042B] rounded-xl shadow-2xl border border-purple-500/35 py-1.5 z-50 text-white">
+                    <div className="px-3.5 py-2 text-xs font-medium text-purple-200 border-b border-purple-800/50 flex items-center justify-between">
+                      <span>Destination</span>
+                      <span className="text-[#f4c64e]">Currency</span>
+                    </div>
+                    <div className="py-1 max-h-72 overflow-y-auto divide-y divide-purple-900/40">
+                      {countries.map((c) => (
+                        <button
+                          key={c.code}
+                          onClick={() => {
+                            setCountry(c.code);
+                            setCountryDropdownOpen(false);
+                          }}
+                          className={`w-full px-3.5 py-2 text-left flex items-center justify-between transition-colors text-xs ${
+                            country === c.code
+                              ? "bg-purple-900/60 text-[#f4c64e] font-medium"
+                              : "text-purple-100 hover:bg-white/5"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="w-8 font-medium">{c.code}</span>
+                            <span className="text-purple-300/80 truncate max-w-[100px]">{c.name}</span>
+                          </span>
+                          <span className="tabular-nums text-[#f4c64e]">
+                            {c.symbol} {c.currency}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Theme Toggle */}
+              <button
+                onClick={toggleTheme}
+                className="h-9 w-9 rounded-lg inline-flex items-center justify-center bg-white/10 hover:bg-white/15 border border-white/15 text-[#f4c64e] transition-colors cursor-pointer"
+                title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                aria-label="Toggle Light / Dark Theme"
+              >
+                {theme === "dark" ? (
+                  <Sun className="w-4 h-4 text-[#f4c64e]" strokeWidth={1.5} />
+                ) : (
+                  <Moon className="w-4 h-4 text-purple-100" strokeWidth={1.5} />
+                )}
+              </button>
+
+              {/* Account Link */}
+              <Link
+                href="/account"
+                className="hidden md:inline-flex h-9 px-2.5 rounded-lg items-center justify-center gap-1.5 text-[#f8f4fb] hover:text-[#f4c64e] hover:bg-white/10 transition-colors text-xs font-medium whitespace-nowrap"
+                title={t.navbar.login}
+              >
+                <User className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                <span className="hidden lg:inline">{isBD ? "অ্যাকাউন্ট" : "Account"}</span>
+              </Link>
+
+              {/* Golden Cart Button */}
+              <button
+                onClick={openCartDrawer}
+                className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#f4c64e] hover:bg-[#ffda70] text-[#1b0929] font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                title="View Shopping Bag"
+              >
+                <ShoppingBag className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span className="hidden sm:inline">{isBD ? "কার্ট" : "Cart"}</span>
+                <span className="tabular-nums px-1.5 py-0.5 rounded-full bg-[#1b0929]/15 text-[10px] font-extrabold leading-none">
+                  {mounted ? totalCount : 0}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sub-Navigation Bar (Desktop) */}
+          <nav
+            className="hidden md:block border-t border-white/10"
+            aria-label="Main navigation"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[42px] flex items-center gap-7 text-xs text-[#e8deee]">
               <Link
                 href="/"
-                className={`transition-colors whitespace-nowrap ${
-                  pathname === "/" ? "text-amber-300" : "text-purple-100/90 hover:text-amber-300"
+                className={`h-[42px] flex items-center relative transition-colors whitespace-nowrap ${
+                  pathname === "/" ? "text-[#f4c64e] font-semibold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#f4c64e]" : "hover:text-[#f4c64e]"
                 }`}
               >
                 {isBD ? "হোম" : "Home"}
               </Link>
 
               {/* Categories Dropdown */}
-              <div className="relative" ref={categoriesDropdownRef}>
+              <div className="relative h-[42px] flex items-center" ref={categoriesDropdownRef}>
                 <button
                   type="button"
                   onClick={() => setCategoriesMenuOpen(!categoriesMenuOpen)}
-                  className={`inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-                    pathname?.startsWith("/category")
-                      ? "text-amber-300"
-                      : "text-purple-100/90 hover:text-amber-300"
+                  className={`h-[42px] inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                    pathname?.startsWith("/category") ? "text-[#f4c64e] font-semibold" : "hover:text-[#f4c64e]"
                   }`}
                   aria-expanded={categoriesMenuOpen}
                 >
@@ -222,7 +426,7 @@ export default function Navbar() {
                 </button>
 
                 {categoriesMenuOpen && (
-                  <div className="absolute left-0 top-full mt-3 w-72 bg-[#18042B] rounded-xl shadow-2xl border border-purple-500/35 py-2 z-50 text-white">
+                  <div className="absolute left-0 top-full mt-1 w-72 bg-[#18042B] rounded-xl shadow-2xl border border-purple-500/35 py-2 z-50 text-white">
                     <div className="px-4 py-2 border-b border-purple-800/50 flex items-center justify-between">
                       <span className="text-xs font-medium text-purple-200">
                         {isBD ? "কালেকশনসমূহ" : "Collections"}
@@ -230,7 +434,7 @@ export default function Navbar() {
                       <Link
                         href="/category"
                         onClick={() => setCategoriesMenuOpen(false)}
-                        className="text-xs font-medium text-amber-300 hover:underline"
+                        className="text-xs font-medium text-[#f4c64e] hover:underline"
                       >
                         {isBD ? "সবগুলো" : "View all"}
                       </Link>
@@ -263,26 +467,19 @@ export default function Navbar() {
                 )}
               </div>
 
-              <Link
-                href="/#catalogue"
-                className="text-purple-100/90 hover:text-amber-300 transition-colors whitespace-nowrap"
-              >
-                {isBD ? "শপ" : "Shop"}
+              <Link href="/#catalogue" className="h-[42px] flex items-center hover:text-[#f4c64e] transition-colors whitespace-nowrap">
+                {isBD ? "সব পণ্য" : "Shop All"}
               </Link>
-
-              <Link
-                href="/about"
-                className={`transition-colors whitespace-nowrap hidden lg:inline-block ${
-                  pathname === "/about" ? "text-amber-300" : "text-purple-100/90 hover:text-amber-300"
-                }`}
-              >
-                {isBD ? "আমাদের সম্পর্কে" : "About"}
+              <Link href="/#catalogue" className="h-[42px] flex items-center hover:text-[#f4c64e] transition-colors whitespace-nowrap">
+                {isBD ? "সেরা বিক্রিত" : "Best Sellers"}
               </Link>
-
+              <Link href="/#new-arrivals" className="h-[42px] flex items-center hover:text-[#f4c64e] transition-colors whitespace-nowrap">
+                {isBD ? "নতুন পণ্য" : "New Arrivals"}
+              </Link>
               <Link
                 href="/contact"
-                className={`transition-colors whitespace-nowrap hidden lg:inline-block ${
-                  pathname === "/contact" ? "text-amber-300" : "text-purple-100/90 hover:text-amber-300"
+                className={`h-[42px] flex items-center transition-colors whitespace-nowrap ${
+                  pathname === "/contact" ? "text-[#f4c64e] font-semibold" : "hover:text-[#f4c64e]"
                 }`}
               >
                 {isBD ? "যোগাযোগ" : "Contact"}
@@ -294,129 +491,24 @@ export default function Navbar() {
                   href={item.href}
                   target={item.openInNewTab ? "_blank" : undefined}
                   rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                  className="text-purple-100/90 hover:text-amber-300 transition-colors whitespace-nowrap hidden xl:inline-block"
+                  className="h-[42px] flex items-center hover:text-[#f4c64e] transition-colors whitespace-nowrap hidden xl:flex"
                 >
                   {isBD && item.labelBn ? item.labelBn : item.label}
                 </Link>
               ))}
-            </nav>
 
-            {/* Right: Search Toggle + Utilities + Account + Golden Bag */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Search Drawer Trigger */}
-              <button
-                type="button"
-                onClick={() => setSearchBarOpen(!searchBarOpen)}
-                className={`h-9 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 border transition-colors text-xs font-medium cursor-pointer ${
-                  searchBarOpen
-                    ? "bg-amber-400 text-slate-950 border-amber-400"
-                    : "bg-white/10 hover:bg-white/15 border-purple-400/25 text-white"
-                }`}
-                aria-label="Search products"
-                aria-expanded={searchBarOpen}
-              >
-                <Search className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                <span className="hidden xl:inline">{isBD ? "খুঁজুন" : "Search"}</span>
-              </button>
-
-              {/* Language Switcher */}
-              <button
-                onClick={() => setLocale(locale === "bn" ? "en" : "bn")}
-                className="hidden sm:inline-flex h-9 px-2.5 rounded-lg items-center gap-1 bg-white/10 hover:bg-white/15 border border-purple-400/25 text-white transition-colors text-xs font-medium cursor-pointer"
-                title="Switch Language (বাংলা / English)"
-              >
-                <Globe className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.5} />
-                <span>{locale === "bn" ? "EN" : "বাং"}</span>
-              </button>
-
-              {/* Country / Currency Selector */}
-              <div className="relative hidden sm:block" ref={countryDropdownRef}>
-                <button
-                  onClick={() => setCountryDropdownOpen(!countryDropdownOpen)}
-                  className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1 bg-white/10 hover:bg-white/15 border border-purple-400/25 text-white transition-colors text-xs font-medium cursor-pointer"
-                  title="Select Destination & Currency"
-                >
-                  <span>{countryConfig?.code || "BGD"}</span>
-                  <span className="text-amber-300">{countryConfig?.symbol || "৳"}</span>
-                  <ChevronDown className="w-3 h-3 text-purple-200" strokeWidth={1.5} />
-                </button>
-
-                {countryDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-60 bg-[#18042B] rounded-xl shadow-2xl border border-purple-500/35 py-1.5 z-50 text-white">
-                    <div className="px-3.5 py-2 text-xs font-medium text-purple-200 border-b border-purple-800/50 flex items-center justify-between">
-                      <span>Destination</span>
-                      <span className="text-amber-300">Currency</span>
-                    </div>
-                    <div className="py-1 max-h-72 overflow-y-auto divide-y divide-purple-900/40">
-                      {countries.map((c) => (
-                        <button
-                          key={c.code}
-                          onClick={() => {
-                            setCountry(c.code);
-                            setCountryDropdownOpen(false);
-                          }}
-                          className={`w-full px-3.5 py-2 text-left flex items-center justify-between transition-colors text-xs ${
-                            country === c.code
-                              ? "bg-purple-900/60 text-amber-300 font-medium"
-                              : "text-purple-100 hover:bg-white/5"
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className="w-8 font-medium">{c.code}</span>
-                            <span className="text-purple-300/80 truncate max-w-[100px]">{c.name}</span>
-                          </span>
-                          <span className="tabular-nums text-amber-300">
-                            {c.symbol} {c.currency}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Theme Toggle */}
-              <button
-                onClick={toggleTheme}
-                className="h-9 w-9 rounded-lg inline-flex items-center justify-center bg-white/10 hover:bg-white/15 border border-purple-400/25 text-amber-300 transition-colors cursor-pointer"
-                title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                aria-label="Toggle Light / Dark Theme"
-              >
-                {theme === "dark" ? (
-                  <Sun className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
-                ) : (
-                  <Moon className="w-4 h-4 text-purple-100" strokeWidth={1.5} />
-                )}
-              </button>
-
-              {/* Account Link */}
               <Link
-                href="/account"
-                className="hidden md:inline-flex h-9 w-9 xl:w-auto xl:px-3 rounded-lg items-center justify-center gap-1.5 text-purple-100 hover:text-amber-300 hover:bg-white/10 transition-colors text-xs font-medium whitespace-nowrap"
-                title={t.navbar.login}
+                href="/#collections"
+                className="h-[42px] flex items-center text-[#f4c64e] hover:text-amber-200 font-semibold ml-auto transition-colors whitespace-nowrap"
               >
-                <User className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                <span className="hidden xl:inline">{isBD ? "অ্যাকাউন্ট" : "Account"}</span>
+                ✦ {isBD ? "কালেকশন দেখুন" : "Explore Collections"}
               </Link>
-
-              {/* Golden Bag Button */}
-              <button
-                onClick={openCartDrawer}
-                className="h-9 px-3 sm:px-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                title="View Shopping Bag"
-              >
-                <ShoppingBag className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                <span className="hidden sm:inline">{isBD ? "ব্যাগ" : "Bag"}</span>
-                <span className="tabular-nums px-1.5 py-0.5 rounded bg-slate-950/15 text-[11px] leading-none">
-                  {mounted ? totalCount : 0}
-                </span>
-              </button>
             </div>
-          </div>
+          </nav>
 
-          {/* Expandable Full-Width Search Bar Dropdown */}
+          {/* Expandable Mobile Search Bar Dropdown */}
           {searchBarOpen && (
-            <div className="border-t border-purple-700/40 bg-[#18042B] px-4 sm:px-6 lg:px-8 py-3.5">
+            <div className="md:hidden border-t border-purple-700/40 bg-[#18042B] px-4 py-3.5">
               <div className="max-w-3xl mx-auto relative">
                 <form onSubmit={handleSearchSubmit} className="relative flex items-center gap-2">
                   <div className="relative flex-1">

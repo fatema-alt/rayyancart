@@ -66,7 +66,7 @@ export default function ProductCatalogClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7FD] dark:bg-[#120220] text-slate-900 dark:text-slate-100 pb-24 sm:pb-20 transition-colors duration-200">
+    <div className="min-h-screen bg-white dark:bg-[#120220] text-[#21152b] dark:text-slate-100 pb-24 sm:pb-20 transition-colors duration-200">
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#240046] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-purple-500/35">
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />

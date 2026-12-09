@@ -26,6 +26,8 @@ export type PageBlockType =
   | "faq"
   | "countdown"
   | "cta-banner"
+  | "collection-highlights"
+  | "newsletter"
   | "spacer";
 
 export interface BlockStyleConfig {
@@ -166,22 +168,25 @@ export const BLOCK_CATALOG: BlockCatalogItem[] = [
     description: "Two-column promotional highlight cards linking to collections or offers",
     category: "Storefront",
     defaultProps: {
+      eyebrow: "A little inspiration",
+      heading: "Explore curated collections",
+      subtitle: "Discover products grouped around the things that matter to you.",
       cards: [
         {
-          badge: "Montessori Learning",
-          title: "Brain Development & Sound Books",
-          subtitle: "Interactive talking flashcards & wooden sensory puzzles",
-          btnText: "Explore Toys",
-          link: "/category/learning-toys",
-          img: "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=600&q=80",
+          badge: "Play · Learn · Grow",
+          title: "Little minds, big discoveries.",
+          subtitle: "Make room for curiosity with playful learning essentials, puzzles and activity picks.",
+          btnText: "Explore kids collection",
+          link: "/#catalogue",
+          img: "https://images.unsplash.com/photo-1503919005314-30d93d07d823?auto=format&fit=crop&w=1000&q=85",
         },
         {
-          badge: "Pure Cotton Care",
-          title: "Organic Rompers & Kantha",
-          subtitle: "Breathable GOTS cotton swaddles & handcrafted Nakshi Kantha",
-          btnText: "Shop Clothing",
-          link: "/category/baby-clothing",
-          img: "https://images.unsplash.com/photo-1522771930-78848d9293e8?auto=format&fit=crop&w=600&q=80",
+          badge: "Feel good every day",
+          title: "Make wellness part of your routine.",
+          subtitle: "Discover practical fitness & everyday essentials to support your daily routine.",
+          btnText: "Shop wellness",
+          link: "/#catalogue",
+          img: "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=1000&q=85",
         },
       ],
     },
@@ -516,6 +521,55 @@ export const BLOCK_CATALOG: BlockCatalogItem[] = [
     },
   },
   {
+    type: "collection-highlights",
+    name: "Collection Highlights Grid",
+    description: "3-column horizontal icon cards for fresh finds & new arrivals",
+    category: "Storefront",
+    defaultProps: {
+      eyebrow: "Just added",
+      heading: "Fresh finds & new arrivals",
+      subtitle: "Take a look at what's new in the RayyanCart store.",
+      viewAllText: "View all new arrivals",
+      viewAllLink: "/#catalogue",
+      items: [
+        {
+          icon: "🧩",
+          title: "Learning through play",
+          description: "Puzzles, games and hands-on activities.",
+          linkText: "Explore collection",
+          linkUrl: "/#catalogue",
+        },
+        {
+          icon: "📚",
+          title: "Little readers",
+          description: "Books and resources for curious minds.",
+          linkText: "Explore collection",
+          linkUrl: "/#catalogue",
+        },
+        {
+          icon: "🏃",
+          title: "Everyday movement",
+          description: "Simple fitness accessories for your routine.",
+          linkText: "Explore collection",
+          linkUrl: "/#catalogue",
+        },
+      ],
+    },
+  },
+  {
+    type: "newsletter",
+    name: "Newsletter Signup Banner",
+    description: "Purple & gold gradient email subscription banner",
+    category: "Conversion & Layout",
+    defaultProps: {
+      eyebrow: "A little joy in your inbox",
+      heading: "Stay in the loop.",
+      subtitle: "Get updates on new arrivals, thoughtful finds and special offers.",
+      placeholder: "Your email address",
+      buttonText: "Subscribe",
+    },
+  },
+  {
     type: "cta-banner",
     name: "Concierge & WhatsApp CTA",
     description: "Direct support & conversion banner with primary button and WhatsApp concierge",
@@ -611,112 +665,169 @@ function slideToBuilderSlide(s: CampaignSlideConfig) {
 }
 
 export function buildDefaultHomeDocument(themeConfig: StorefrontThemeConfig): PageDocument {
-  const blocks: PageBlock[] = [];
-  const sections =
-    themeConfig.layoutSections && themeConfig.layoutSections.length > 0
-      ? themeConfig.layoutSections
-      : [
-          { id: "hero", title: "Hero Campaign Banner", description: "", enabled: true },
-          { id: "categories", title: "Featured Categories", description: "", enabled: true },
-          { id: "catalog", title: "Product Catalog", description: "", enabled: true },
-          { id: "trust", title: "Trust & Safety Badges", description: "", enabled: true },
-        ];
+  const blocks: PageBlock[] = [
+    {
+      id: "home-hero",
+      type: "hero",
+      label: "Hero Banner Slider",
+      visible: true,
+      style: { background: "default", paddingY: "none" },
+      props: {
+        heightMode: "compact",
+        autoplay: themeConfig.hero?.autoplay ?? true,
+        autoplayIntervalSec: themeConfig.hero?.autoplayIntervalSec || 6,
+        overlayOpacity: 88,
+        slides: (themeConfig.hero?.slides || []).map(slideToBuilderSlide),
+      },
+    },
+    {
+      id: "home-trust",
+      type: "trust",
+      label: "Trust & Guarantees",
+      visible: themeConfig.trustBar?.enabled !== false,
+      style: { background: "default", paddingY: "none" },
+      props: {
+        columns: 4,
+        pillars: themeConfig.trustBar?.pillars || [],
+      },
+    },
+    {
+      id: "home-categories",
+      type: "categories",
+      label: "Shop by Category",
+      visible: true,
+      style: { background: "default", paddingY: "md" },
+      props: {
+        eyebrow: "Find your kind of lovely",
+        eyebrowBn: "কালেকশনসমূহ",
+        title: "Shop by category",
+        titleBn: "ক্যাটাগরি অনুযায়ী কেনাকাটা করুন",
+        subtitle: "Explore thoughtfully curated essentials for every age and everyday interest.",
+        subtitleBn: "শিশুদের প্রতিটি বয়সের প্রয়োজন অনুযায়ী সাজানো কালেকশন",
+        columns: 4,
+        showCounts: true,
+        showViewAll: true,
+      },
+    },
+    {
+      id: "home-catalog",
+      type: "catalog",
+      label: "Best Sellers & Catalog",
+      visible: true,
+      style: { background: "light-soft", paddingY: "md" },
+      props: {
+        eyebrow: "Customer favourites",
+        eyebrowBn: "গ্রাহকদের পছন্দের",
+        title: "Best sellers",
+        titleBn: themeConfig.productCatalog?.sectionTitle || "সিগনেচার কালেকশন",
+        subtitle: "Popular picks that customers keep coming back for.",
+        subtitleBn:
+          themeConfig.productCatalog?.sectionSubtitle ||
+          "পছন্দের ক্যাটাগরি সিলেক্ট করে পণ্য ব্রাউজ করুন",
+        defaultCategory: "all",
+        featuredOnly: false,
+        columns: 4,
+        initialVisible: 8,
+        showSearch: false,
+        showSort: true,
+        showCategoryTabs: true,
+        showStockFilter: false,
+        showDiscountBadge: themeConfig.productCatalog?.showDiscountBadge ?? true,
+        showStockBadge: themeConfig.productCatalog?.showStockBadge ?? true,
+      },
+    },
+    {
+      id: "home-promo",
+      type: "promo",
+      label: "Explore Curated Collections",
+      visible: true,
+      style: { background: "default", paddingY: "md" },
+      props: {
+        eyebrow: "A little inspiration",
+        heading: "Explore curated collections",
+        subtitle: "Discover products grouped around the things that matter to you.",
+        cards: [themeConfig.promoCards?.card1, themeConfig.promoCards?.card2].filter(Boolean),
+      },
+    },
+    createBlockInstance("collection-highlights"),
+    {
+      ...createBlockInstance("testimonials"),
+      id: "home-testimonials",
+      label: "Customer Reviews",
+      style: { background: "default", paddingY: "md" },
+      props: {
+        eyebrow: "Kind words from customers",
+        heading: "Trusted by families across Bangladesh",
+        subtitle: "Real feedback helps new customers shop with confidence.",
+        items: [
+          {
+            quote: "The product arrived beautifully packed and exactly as described. Such a lovely shopping experience.",
+            author: "Nusrat A.",
+            location: "Verified purchase · Dhaka",
+            rating: 5,
+          },
+          {
+            quote: "Loved the quality and the quick communication. I would happily shop here again.",
+            author: "Tasnim S.",
+            location: "Verified purchase · Narayanganj",
+            rating: 5,
+          },
+          {
+            quote: "A thoughtful selection of products and a smooth ordering process. Highly recommended.",
+            author: "Farhana K.",
+            location: "Verified purchase · Chattogram",
+            rating: 5,
+          },
+        ],
+      },
+    },
+    {
+      ...createBlockInstance("faq"),
+      id: "home-faq",
+      label: "Frequently Asked Questions",
+      style: { background: "light-soft", paddingY: "md" },
+      props: {
+        eyebrow: "Need a little help?",
+        heading: "Frequently asked questions",
+        subtitle: "Helpful answers to make shopping easier.",
+        centered: true,
+        items: [
+          {
+            question: "Where do you deliver?",
+            answer:
+              "RayyanCart delivers across Bangladesh via Steadfast & Pathao. Delivery timelines and charges are confirmed at checkout.",
+          },
+          {
+            question: "What payment methods are available?",
+            answer:
+              "We support Cash on Delivery (with a small advance delivery confirmation), bKash, Nagad, SSLCommerz, and Cards.",
+          },
+          {
+            question: "Can I exchange a damaged or incorrect item?",
+            answer:
+              "Yes — contact our support team within 7 days with your order ID and photos for a hassle-free exchange or replacement.",
+          },
+          {
+            question: "How can I track my order?",
+            answer:
+              "You can track your order status anytime from your Account page or via the live SMS tracking link sent on dispatch.",
+          },
+        ],
+      },
+    },
+    createBlockInstance("newsletter"),
+  ];
 
-  for (const sec of sections) {
-    if (sec.id === "hero") {
-      blocks.push({
-        id: "home-hero",
-        type: "hero",
-        label: "Hero Banner Slider",
-        visible: sec.enabled !== false,
-        style: { background: "default", paddingY: "none" },
-        props: {
-          heightMode: "fullscreen",
-          autoplay: themeConfig.hero?.autoplay ?? true,
-          autoplayIntervalSec: themeConfig.hero?.autoplayIntervalSec || 6,
-          overlayOpacity: 78,
-          slides: (themeConfig.hero?.slides || []).map(slideToBuilderSlide),
-        },
-      });
-    } else if (sec.id === "categories") {
-      blocks.push({
-        id: "home-categories",
-        type: "categories",
-        label: "Category Showcase",
-        visible: sec.enabled !== false,
-        style: { background: "default", paddingY: "md" },
-        props: {
-          eyebrow: "Curated Departments",
-          eyebrowBn: "কালেকশনসমূহ",
-          title: "Shop by Category",
-          titleBn: "ক্যাটাগরি অনুযায়ী কেনাকাটা করুন",
-          subtitle: "Thoughtfully organized essentials for every stage of early childhood.",
-          subtitleBn: "শিশুদের প্রতিটি বয়সের প্রয়োজন অনুযায়ী সাজানো কালেকশন",
-          columns: 5,
-          showCounts: true,
-          showViewAll: true,
-        },
-      });
-    } else if (sec.id === "catalog") {
-      blocks.push({
-        id: "home-catalog",
-        type: "catalog",
-        label: "Product Catalog Grid",
-        visible: sec.enabled !== false,
-        style: { background: "default", paddingY: "md" },
-        props: {
-          eyebrow: "The Collection",
-          eyebrowBn: "সম্পূর্ণ ক্যাটালগ",
-          title: "Curated Collections",
-          titleBn: themeConfig.productCatalog?.sectionTitle || "সিগনেচার কালেকশন",
-          subtitle: "Select a category to browse our verified catalog.",
-          subtitleBn:
-            themeConfig.productCatalog?.sectionSubtitle ||
-            "পছন্দের ক্যাটাগরি সিলেক্ট করে পণ্য ব্রাউজ করুন",
-          defaultCategory: "all",
-          featuredOnly: false,
-          columns: 4,
-          initialVisible: 16,
-          showSearch: true,
-          showSort: true,
-          showCategoryTabs: true,
-          showStockFilter: true,
-          showDiscountBadge: themeConfig.productCatalog?.showDiscountBadge ?? true,
-          showStockBadge: themeConfig.productCatalog?.showStockBadge ?? true,
-        },
-      });
-    } else if (sec.id === "trust") {
-      blocks.push({
-        id: "home-trust",
-        type: "trust",
-        label: "Trust & Guarantees",
-        visible: sec.enabled !== false && themeConfig.trustBar?.enabled !== false,
-        style: { background: "default", paddingY: "md" },
-        props: {
-          columns: 4,
-          pillars: themeConfig.trustBar?.pillars || [],
-        },
-      });
-    } else if (sec.id === "promo") {
-      const promoCards = [themeConfig.promoCards?.card1, themeConfig.promoCards?.card2].filter(Boolean);
-      blocks.push({
-        id: "home-promo",
-        type: "promo",
-        label: "Promotional Split Cards",
-        visible: sec.enabled !== false && Boolean(themeConfig.promoCards?.enabled),
-        style: { background: "default", paddingY: "md" },
-        props: {
-          cards: promoCards,
-        },
-      });
-    }
+  // Ensure collection-highlights has soft background
+  const hlIdx = blocks.findIndex((b) => b.type === "collection-highlights");
+  if (hlIdx !== -1) {
+    blocks[hlIdx].id = "home-highlights";
+    blocks[hlIdx].style = { background: "light-soft", paddingY: "md" };
   }
-
-  if (!blocks.some((b) => b.type === "categories")) {
-    blocks.splice(1, 0, createBlockInstance("categories"));
-  }
-  if (!blocks.some((b) => b.type === "catalog")) {
-    blocks.push(createBlockInstance("catalog"));
+  const nlIdx = blocks.findIndex((b) => b.type === "newsletter");
+  if (nlIdx !== -1) {
+    blocks[nlIdx].id = "home-newsletter";
+    blocks[nlIdx].style = { background: "default", paddingY: "md" };
   }
 
   return {
