@@ -27,6 +27,7 @@ export default function StoreImage({
     unoptimized ??
     (currentSrc.startsWith("data:") ||
       currentSrc.startsWith("blob:") ||
+      currentSrc.startsWith("/uploads/") ||
       currentSrc.endsWith(".svg"));
 
   return (
